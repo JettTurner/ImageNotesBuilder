@@ -32,6 +32,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 
 #### 1. Build (the builder)
 - Drop in a batch of images. Drag the tiles to change the order: the other tiles slide aside while you drag, so you can see the new order before you let go. The ← → buttons do the same thing.
+- Select several tiles at once: **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) adds or removes one, and **Ctrl/⌘+A** selects everything. Drag any selected tile and the whole selection moves together, keeping its order. The ← → and ✕ buttons on a selected tile act on the whole selection. **Esc** or **Clear** deselects.
 - Click **Add section** to group images under a name, such as "Exterior & roof" or "Site & grounds". Drag a section header to move it; the images that follow it belong to it.
 - Choose numbering that runs straight through (1, 2, 3…) or restarts in each section (1.1, 1.2, 2.1…).
 
@@ -54,6 +55,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 |---|---|---|
 | Named sections | Builder | Group images under headings that appear in the generated file and the PDF |
 | Live drag preview | Builder | Reorder images and sections with a live preview |
+| Multi-select | Builder | Shift-click or Ctrl/⌘-click several tiles, then drag or move them together |
 | Compress & convert | Builder | JPEG, WebP or PNG, a quality setting and a max size, with a size estimate |
 | Notes & captions | Generated file | A caption and a notes box for each image |
 | Markup | Generated file | Pen, highlighter, arrow and box, in 6 colours and 3 sizes, with undo and redo |

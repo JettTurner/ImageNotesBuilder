@@ -73,6 +73,17 @@
   .tile.sec .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
   .tile.sec.dragging{background:#eef3ff}
   .tile.sec.dragging > *{visibility:hidden}
+  #grid{user-select:none}
+  #grid .sec-name{user-select:text}
+  .tile.sel{outline:3px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 6px rgba(47,111,237,.12)}
+  .tile.sel::after{content:"✓";position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:2}
+  .tile.sec.sel::after{top:50%;margin-top:-11px;right:auto;left:-11px}
+  .tile.carried{display:none}
+  .tile.dragging.multi::before{content:attr(data-count);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:15px;visibility:visible;z-index:2}
+  .tile .stack{position:absolute;top:8px;left:8px;z-index:3;background:var(--accent);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  .tile.dragging .stack{display:none}
+  .selbar{font-size:13px;color:var(--accent)}
+  .selbar button{padding:2px 8px;font-size:12px;margin-left:4px}
   .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:30px;font-size:14px}
 </style>
 </head>
@@ -116,7 +127,7 @@
     </div>
   </details>
   <div class="toolbar">
-    <span><span id="count">No images yet</span> <span class="hint" id="dragHint" hidden>· drag tiles and sections to reorder</span></span>
+    <span><span id="count">No images yet</span> <span class="hint" id="dragHint" hidden>· drag tiles and sections to reorder · Shift-click or Ctrl/⌘-click to select several</span><span class="selbar" id="selBar" hidden>· <b id="selN"></b> selected: drag any of them to move together <button type="button" id="selClear">Clear</button></span></span>
     <span class="tbtns"><button id="addSec" title="Add a named section to group images">＋ Add section</button><button id="clearAll" disabled>Clear all</button></span>
   </div>
   <div id="grid"><div class="empty">Your images will appear here.</div></div>
@@ -130,6 +141,23 @@
   const items = [];
   let busy = false;
   let dragEl = null, uidSeq = 0;
+  // multi-select: Shift-click = range, Ctrl/Cmd-click = toggle, plain click = just this one
+  const sel = new Set(); let anchor = null, group = null; // group = tiles carried in a multi-drag
+  const selected = () => items.filter(x => sel.has(String(x.uid)));
+  function syncSel() {
+    for (const k of [...sel]) if (!items.some(x => String(x.uid) === k)) sel.delete(k);
+    grid.querySelectorAll('.tile').forEach(t => t.classList.toggle('sel', sel.has(t.dataset.uid)));
+    $('selBar').hidden = sel.size < 2; $('selN').textContent = sel.size;
+    $('dragHint').hidden = items.length < 2 || sel.size >= 2;
+  }
+  // tiles in the order they will end up in (during a multi-drag the group sits where the dragged tile is)
+  function orderTiles() {
+    const tiles = [...grid.querySelectorAll('.tile')];
+    if (!group) return tiles;
+    const out = [];
+    for (const t of tiles) { if (t === dragEl) out.push(...group); else if (!group.includes(t)) out.push(t); }
+    return out;
+  }
   const animating = new Set();
   const drop = $('drop'), fileInput = $('fileInput'), grid = $('grid');
   const imgs = () => items.filter(x => x.kind === 'img');
@@ -239,7 +267,7 @@
   // ---------- numbering ----------
   function labels() {
     const out = new Map(); let n = 0, sec = 0, inSec = 0;
-    const order = [...grid.querySelectorAll('.tile')].map(t => byUid().get(t.dataset.uid)).filter(Boolean);
+    const order = orderTiles().map(t => byUid().get(t.dataset.uid)).filter(Boolean);
     for (const it of order) {
       if (it.kind === 'sec') { sec++; inSec = 0; out.set(it.uid, String(sec)); continue; }
       n++; inSec++;
@@ -257,7 +285,7 @@
     // per-section image counts
     let cur = null;
     const counts = new Map();
-    grid.querySelectorAll('.tile').forEach(t => { const it = byUid().get(t.dataset.uid); if (!it) return; if (it.kind === 'sec') { cur = it.uid; counts.set(cur, 0); } else if (cur) counts.set(cur, counts.get(cur) + 1); });
+    orderTiles().forEach(t => { const it = byUid().get(t.dataset.uid); if (!it) return; if (it.kind === 'sec') { cur = it.uid; counts.set(cur, 0); } else if (cur) counts.set(cur, counts.get(cur) + 1); });
     grid.querySelectorAll('.tile.sec').forEach(t => { const c = counts.get(+t.dataset.uid) || 0; t.querySelector('.cnt').textContent = c ? `${c} image${c > 1 ? 's' : ''}` : 'Empty: drag images below this'; });
   }
 
@@ -295,8 +323,36 @@
         el.querySelector('.f').textContent = it.name; el.querySelector('.f').title = it.name;
       }
       el.addEventListener('click', e => {
-        const a = e.target.dataset && e.target.dataset.a; if (!a) return;
-        if (a === 'del') items.splice(i, 1);
+        const a = e.target.dataset && e.target.dataset.a;
+        const key = String(it.uid);
+        if (!a) {
+          if (e.target.closest('input,button')) return;
+          if (e.shiftKey && anchor !== null && items.some(x => String(x.uid) === anchor)) {
+            const ia = items.findIndex(x => String(x.uid) === anchor);
+            const [lo, hi] = ia < i ? [ia, i] : [i, ia];
+            if (!(e.ctrlKey || e.metaKey)) sel.clear();
+            for (let k = lo; k <= hi; k++) sel.add(String(items[k].uid));
+          } else if (e.ctrlKey || e.metaKey) {
+            if (sel.has(key)) sel.delete(key); else sel.add(key);
+            anchor = key;
+          } else {
+            const only = sel.size === 1 && sel.has(key);
+            sel.clear(); if (!only) sel.add(key); anchor = only ? null : key;
+          }
+          syncSel(); return;
+        }
+        const multi = sel.has(key) && sel.size > 1;
+        if (a === 'del') {
+          if (multi) { if (!confirm(`Remove the ${sel.size} selected items?`)) return; const had = selected().some(x => x.kind === 'img'); items.splice(0, items.length, ...items.filter(x => !sel.has(String(x.uid)))); sel.clear(); render(); if (had) estimate(); return; }
+          items.splice(i, 1);
+        }
+        if (multi && (a === 'up' || a === 'down')) {
+          // move the whole selection one step, keeping gaps between selected items
+          const isSel = x => sel.has(String(x.uid));
+          if (a === 'up') { for (let k = 1; k < items.length; k++) if (isSel(items[k]) && !isSel(items[k - 1])) [items[k - 1], items[k]] = [items[k], items[k - 1]]; }
+          else { for (let k = items.length - 2; k >= 0; k--) if (isSel(items[k]) && !isSel(items[k + 1])) [items[k + 1], items[k]] = [items[k], items[k + 1]]; }
+          render(); return;
+        }
         if (a === 'up' && i > 0) [items[i - 1], items[i]] = [items[i], items[i - 1]];
         if (a === 'down' && i < items.length - 1) [items[i + 1], items[i]] = [items[i], items[i + 1]];
         render(); if (a === 'del' && it.kind === 'img') estimate();
@@ -306,23 +362,33 @@
         dragEl = el;
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', String(it.uid)); // required by Firefox
-        setTimeout(() => el.classList.add('dragging'), 0);
+        const key = String(it.uid);
+        if (sel.size > 1 && sel.has(key)) {
+          group = [...grid.querySelectorAll('.tile')].filter(t => sel.has(t.dataset.uid));
+          const badge = document.createElement('span'); badge.className = 'stack'; badge.textContent = `${group.length} items`;
+          el.appendChild(badge); // shows in the drag ghost
+          setTimeout(() => { badge.remove(); flip(() => group.forEach(t => { if (t !== el) t.classList.add('carried'); })); el.dataset.count = `${group.length} items`; el.classList.add('dragging', 'multi'); renumber(); }, 0);
+        } else {
+          if (!sel.has(key)) { sel.clear(); anchor = null; syncSel(); }
+          group = null;
+          setTimeout(() => el.classList.add('dragging'), 0);
+        }
       });
       el.addEventListener('dragend', e => {
         if (!dragEl) return;
         const cancelled = e.dataTransfer.dropEffect === 'none'; // Esc, or released outside the window
-        dragEl = null;
         if (!cancelled) {
           const m = byUid();
-          items.splice(0, items.length, ...[...grid.querySelectorAll('.tile')].map(t => m.get(t.dataset.uid)));
+          items.splice(0, items.length, ...orderTiles().map(t => m.get(t.dataset.uid)));
         }
+        dragEl = null; group = null;
         render();
       });
       grid.appendChild(el);
     });
     renumber();
+    syncSel();
     const n = imgs().length, s = items.length - n;
-    $('dragHint').hidden = items.length < 2;
     $('count').textContent = n ? `${n} image${n > 1 ? 's' : ''}${s ? ` in ${s} section${s > 1 ? 's' : ''}` : ''}` : 'No images yet';
     lockUi();
   }
@@ -342,14 +408,20 @@
     const inp = grid.querySelector(`.tile.sec[data-uid="${entry.uid}"] .sec-name`);
     if (inp) { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); inp.focus(); inp.select(); }
   });
-  $('clearAll').addEventListener('click', () => { if (confirm('Remove all images and sections?')) { items.length = 0; render(); estimate(); } });
+  $('clearAll').addEventListener('click', () => { if (confirm('Remove all images and sections?')) { items.length = 0; sel.clear(); render(); estimate(); } });
+  $('selClear').addEventListener('click', () => { sel.clear(); anchor = null; syncSel(); });
+  grid.addEventListener('click', e => { if (!e.target.closest('.tile') && sel.size) { sel.clear(); anchor = null; syncSel(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !dragEl && sel.size && !e.target.closest('input,textarea,select')) { sel.clear(); anchor = null; syncSel(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !e.target.closest('input,textarea,select') && items.length) { e.preventDefault(); items.forEach(x => sel.add(String(x.uid))); syncSel(); }
+  });
 
   // ---------- live drag preview ----------
   grid.addEventListener('dragover', e => {
     if (!dragEl) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'move';
     const target = e.target.closest && e.target.closest('.tile');
-    if (!target || target === dragEl || animating.has(target)) return;
+    if (!target || target === dragEl || animating.has(target) || target.classList.contains('carried')) return;
     const r = target.getBoundingClientRect();
     // section rows span the full width, so decide above/below; image tiles decide left/right
     const after = target.classList.contains('sec') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
