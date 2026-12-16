@@ -40,6 +40,8 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 - Give each image a caption and notes.
 - Click **Mark up** to draw on an image.
 - Click **Approve** or **Disapprove** on each image. The header keeps a running count of approved, disapproved and still-to-review images.
+- Use **View** in the header to switch between **List** (one large image per row) and a **grid of 2, 3 or 4 columns**, so you can scan many photos at once. The file remembers your choice, and on narrow screens the grid uses fewer columns.
+- Select several images with the checkbox on each card. **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) on an image adds it to the selection, and **Ctrl/⌘+A** or **Select all** selects everything. A bar then lets you **Approve**, **Disapprove** or **Clear status** for all of them at once. Press **Esc** to deselect.
 
 #### 3. Export
 - **Export to PDF** puts one image per page, with its caption, notes and any markup. Long notes continue onto the next page.
@@ -60,6 +62,8 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 | Notes & captions | Generated file | A caption and a notes box for each image |
 | Markup | Generated file | Pen, highlighter, arrow and box, in 6 colours and 3 sizes, with undo and redo |
 | Approve / disapprove | Generated file | Disapproved images are greyed out, and the status is shown in the PDF |
+| Bulk review | Generated file | Select several images (Shift / Ctrl-click) and approve or disapprove them together |
+| Grid view | Generated file | List view, or a grid of 2, 3 or 4 columns |
 | Save notes into file | Generated file | Downloads a copy of the file with your notes, markup and review status inside it |
 | Export to PDF | Generated file | One image per page, with optional section title pages |
 
