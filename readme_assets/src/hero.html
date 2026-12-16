@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{font-family:'Inter',system-ui,sans-serif;background:transparent}
+  .grid-bg{background-image:radial-gradient(rgba(29,35,48,.09) 1px,transparent 1px);background-size:18px 18px}
+  .hl{position:relative;color:#1f54c4;white-space:nowrap}
+  .hl::before{content:"";position:absolute;left:-6px;right:-8px;bottom:4px;height:24px;background:rgba(253,216,53,.55);border-radius:3px;transform:rotate(-1deg);z-index:-1}
+  .bar{background:linear-gradient(90deg,#e53935 0 25%,#fdd835 25% 50%,#43a047 50% 75%,#1e88e5 75% 100%)}
+</style>
+</head>
+<body class="w-[1100px] h-[560px] overflow-hidden">
+<div class="relative w-[1100px] h-[560px] rounded-[18px] overflow-hidden border border-[#e3e6eb] bg-white isolate">
+  <!-- right panel -->
+  <div class="absolute left-[575px] top-0 right-0 bottom-0 bg-[#f3f4f7] grid-bg border-l border-[#e3e6eb]"></div>
+  <div class="absolute left-[612px] top-[44px] w-[640px] h-[560px] rounded-tl-[12px] border border-[#d9dde4] bg-white overflow-hidden shadow-[0_22px_50px_rgba(29,35,48,.16)]">
+    <div class="h-[32px] flex items-center gap-[7px] px-[14px] border-b border-[#e3e6eb] bg-[#f8f9fb]">
+      <span class="w-[10px] h-[10px] rounded-full bg-[#e53935]"></span>
+      <span class="w-[10px] h-[10px] rounded-full bg-[#fdd835]"></span>
+      <span class="w-[10px] h-[10px] rounded-full bg-[#43a047]"></span>
+      <span class="ml-3 text-[12px] text-[#6b7280] font-medium">14-harbor-lane-site-visit.html</span>
+    </div>
+    <img src="crops/hero_markup.png" class="block w-[640px] max-w-none h-auto" alt="">
+  </div>
+
+  <!-- left copy -->
+  <div class="absolute left-[50px] top-[44px] w-[500px]">
+    <div class="flex items-center gap-4">
+      <div class="w-[56px] h-[56px] rounded-[14px] bg-white border border-[#e3e6eb] flex items-center justify-center shadow-[0_3px_10px_rgba(29,35,48,.08)]">
+        <img src="icon.svg" class="w-[42px] h-[42px]" alt="">
+      </div>
+      <div>
+        <div class="text-[11.5px] font-semibold tracking-[0.14em] text-[#6b7280] uppercase">A photo report builder for your browser</div>
+        <div class="text-[19px] font-bold text-[#1d2330] mt-[2px]">Image Notes</div>
+      </div>
+    </div>
+
+    <h1 class="mt-[30px] text-[50px] leading-[1.07] font-extrabold tracking-[-0.025em] text-[#1d2330]">
+      Drop in the photos.<br>Mark them up.<br><span class="hl">Export the PDF.</span>
+    </h1>
+
+    <p class="mt-[22px] text-[16.5px] leading-[1.6] text-[#4b5263] w-[480px]">
+      Turn a batch of photos into one standalone HTML file. Reviewers add notes, draw on each image and approve or disapprove it, then the whole set exports as a clean PDF.
+    </p>
+  </div>
+
+  <div class="absolute left-[50px] bottom-[36px] w-[500px] flex flex-wrap gap-[8px]">
+    <span class="flex items-center gap-2 h-[32px] px-[12px] rounded-full bg-white border border-[#e3e6eb] text-[13px] font-medium text-[#1d2330]"><span class="w-[8px] h-[8px] rounded-full bg-[#1e88e5]"></span>Sections &amp; notes</span>
+    <span class="flex items-center gap-2 h-[32px] px-[12px] rounded-full bg-white border border-[#e3e6eb] text-[13px] font-medium text-[#1d2330]"><span class="w-[8px] h-[8px] rounded-full bg-[#e53935]"></span>Markup</span>
+    <span class="flex items-center gap-2 h-[32px] px-[12px] rounded-full bg-white border border-[#e3e6eb] text-[13px] font-medium text-[#1d2330]"><span class="w-[8px] h-[8px] rounded-full bg-[#43a047]"></span>Approve / disapprove</span>
+    <span class="flex items-center gap-2 h-[32px] px-[12px] rounded-full bg-white border border-[#e3e6eb] text-[13px] font-medium text-[#1d2330]"><span class="w-[8px] h-[8px] rounded-full bg-[#f2c200]"></span>WebP &amp; compression</span>
+    <span class="flex items-center gap-2 h-[32px] px-[12px] rounded-full bg-white border border-[#e3e6eb] text-[13px] font-medium text-[#1d2330]"><span class="w-[8px] h-[8px] rounded-full bg-[#2f6fed]"></span>Runs offline</span>
+  </div>
+
+  <div class="bar absolute left-0 right-0 bottom-0 h-[5px]"></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,35 @@
+CC0 / PUBLIC DOMAIN PHOTO CREDITS
+All files from Wikimedia Commons. Resized to max 2400px wide and re-saved as JPG; no other changes.
+Licence checked on each file page (license template + categories) on 2026-12-16.
+
+site01.jpg  —  House exterior (Edmund Blinn House, Pasadena)  (2400x1800)
+  Source page: https://commons.wikimedia.org/wiki/File:Blinn_House_Exterior_2025.jpg
+  Author: Blervis
+  License: CC0 1.0 Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
+
+site02.jpg  —  Building under construction (timber frame, Plimoth Patuxet)  (2400x1596)
+  Source page: https://commons.wikimedia.org/wiki/File:Plimoth_Patuxet_Construction_2025_March_27.jpg
+  Author: Rinbro
+  License: CC0 1.0 Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
+
+site03.jpg  —  Kitchen interior  (2400x1600)
+  Source page: https://commons.wikimedia.org/wiki/File:Blue_white_kitchen_interior_(Unsplash).jpg
+  Author: NeONBRAND neonbrand
+  License: CC0 1.0 Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
+  Original source: https://unsplash.com/photos/kdwahpWYfQo (uploaded April 2017, under the Unsplash CC0 licence then in force)
+
+site04.jpg  —  Roof repair (asphalt shingle roof, Moore, Oklahoma)  (2400x1594)
+  Source page: https://commons.wikimedia.org/wiki/File:FEMA_-_44364_-_Roof_repair_workers_in_Oklahoma.jpg
+  Author: Win Henderson
+  License: Public domain — work of the U.S. federal government (FEMA employee), template {{PD-USGov-FEMA}}
+  Original source: FEMA Photo Library, photo ID 44364
+
+site05.jpg  —  Cracked asphalt pavement  (2400x1350)
+  Source page: https://commons.wikimedia.org/wiki/File:Cracked_asphalt_after_rain_at_blue_hour.jpg
+  Author: W.carter
+  License: CC0 1.0 Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
+
+site06.jpg  —  Garden / backyard (pond and flagstone walkway)  (2048x1536)
+  Source page: https://commons.wikimedia.org/wiki/File:Backyard_Garden_Pond_Surrounded_by_Flagstone_Walkway.jpg
+  Author: Wiki.cullin
+  License: CC0 1.0 Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
