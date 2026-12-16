@@ -50,7 +50,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 ## Features
 
 <p align="center">
-  <img src="readme_assets/features.png" width="1100" alt="Named sections, markup, approve or disapprove, compress and convert">
+  <img src="readme_assets/features.png" width="1100" alt="Named sections, markup, approve or disapprove, grid view, bulk review, compress and convert">
 </p>
 
 | Feature | Where | What it does |
