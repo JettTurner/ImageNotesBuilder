@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="readme_assets/hero.png" width="1100" alt="Image Notes: drop in the photos, mark them up, export the PDF">
+  <img src="readme_assets/hero.png" width="1100" alt="Image Notes: drop in the photos, mark them up in the editor, export the PDF, or export a themed photo gallery">
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
 
 # Image Notes
 
-Image Notes turns a folder of photos into a report you can review and print. Drop a batch of images into the builder, sort them into named sections, and click **Generate review HTML**. You get one standalone HTML file with every image embedded. Anyone can open that file to add notes, mark up the images, approve or disapprove each one, and export it all to PDF.
+Image Notes turns a folder of photos into a report you can review and print. Drop a batch of images into the builder, sort them into named sections, and click **Generate review HTML**. You get one standalone HTML file with every image embedded. Anyone can open that file, click a card to add a caption, notes and markup, approve or disapprove each image (or many at once), and export it all to PDF. If you just want to show the photos, **Export photo gallery** makes a second kind of file instead: a themed gallery in your own colours, with no review tools.
 
 There is nothing to install and no server. Everything runs in your browser, offline, and your photos are never uploaded.
 
@@ -27,7 +27,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 ## How it works
 
 <p align="center">
-  <img src="readme_assets/how_it_works.png" width="1100" alt="Three steps: build, review, export">
+  <img src="readme_assets/how_it_works.png" width="1100" alt="Three steps: build in the builder, review by clicking cards in the generated file, export the PDF">
 </p>
 
 #### 1. Build (the builder)
@@ -35,6 +35,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 - Select several tiles at once: **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) adds or removes one, and **Ctrl/⌘+A** selects everything. Drag any selected tile and the whole selection moves together, keeping its order. The ← → and ✕ buttons on a selected tile act on the whole selection. **Esc** or **Clear** deselects.
 - Click **Add section** to group images under a name, such as "Exterior & roof" or "Site & grounds". Drag a section header to move it; the images that follow it belong to it.
 - Choose numbering that runs straight through (1, 2, 3…) or restarts in each section (1.1, 1.2, 2.1…).
+- When you're ready, click **Generate review HTML** for the review file, or **Export photo gallery** for a themed gallery (see [Photo gallery export](#photo-gallery-export)). Until you've done one of these, an amber **Not generated yet** badge shows, and refreshing or closing the page asks you to confirm first, because the builder doesn't keep your images anywhere.
 
 #### 2. Review (the generated file)
 - Each image is a card showing its thumbnail (with any markup), number, caption, review status and the first lines of its notes. **Click a card** to open it in the editor.
@@ -47,10 +48,12 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 - **Export to PDF** puts one image per page, with its caption, notes and any markup. Long notes continue onto the next page.
 - You can choose Letter or A4, portrait or landscape, a title page for each section, and whether to leave disapproved images out.
 
+Just want to share the photos? Skip review and use [Photo gallery export](#photo-gallery-export) from the builder.
+
 ## Features
 
 <p align="center">
-  <img src="readme_assets/features.png" width="1100" alt="Named sections, markup, approve or disapprove, grid view, bulk review, compress and convert">
+  <img src="readme_assets/features.png" width="1100" alt="Named sections, click-to-edit cards, markup, approve or disapprove, grid view, bulk review, save into the file, photo gallery export, compress and convert">
 </p>
 
 | Feature | Where | What it does |
@@ -59,12 +62,16 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 | Live drag preview | Builder | Reorder images and sections with a live preview |
 | Multi-select | Builder | Shift-click or Ctrl/⌘-click several tiles, then drag or move them together |
 | Compress & convert | Builder | JPEG, WebP or PNG, a quality setting and a max size, with a size estimate |
-| Notes & captions | Generated file | A caption and a notes box for each image |
+| Click-to-edit cards | Generated file | Each image is a simple card; click it to open the editor with caption, notes, markup and review buttons |
+| Arrow-key navigation | Generated file | **←** / **→** move between shots in the editor (not while typing); **Esc** closes it |
+| Notes & captions | Generated file | A caption and a notes box for each image, previewed on its card |
 | Markup | Generated file | Pen, highlighter, arrow and box, in 6 colours and 3 sizes, with undo and redo |
 | Approve / disapprove | Generated file | Disapproved images are greyed out, and the status is shown in the PDF |
 | Bulk review | Generated file | Select several images (Shift / Ctrl-click) and approve or disapprove them together |
 | Grid view | Generated file | List view, or a grid of 2, 3 or 4 columns |
 | Save notes into file | Generated file | Saves your notes, markup and review status back into the same HTML file (Chrome/Edge), or downloads an updated copy in other browsers |
+| Allow-editing bar | Generated file | On open in Chrome/Edge, one click grants permission to save straight into the file |
+| Unsaved-changes warning | Generated file and builder | A badge shows work that isn't in a file yet, and refreshing or closing the page asks first |
 | Export to PDF | Generated file | One image per page, with optional section title pages |
 | Photo gallery export | Builder | A second, themed standalone gallery file with a lightbox and no review features |
 
@@ -82,7 +89,9 @@ Images are compressed when you click **Generate review HTML** or **Export photo 
 ## Saving your work
 
 - **Auto-save:** notes, markup, review status and section names are saved in the browser as you type. If you reopen the same file in the same browser, they come back.
-- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. While there are changes not yet in the file, an amber **Unsaved changes** badge shows in the header, and refreshing or closing the tab asks you to confirm before leaving. The builder page does the same: once images are added, a **Not generated yet** badge shows, and refreshing or closing asks first, until you generate a review file or export a gallery. Do this before sending the file to someone, because auto-saved changes only live in your browser.
+- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. Do this before sending the file to someone, because auto-saved changes only live in your browser.
+- **Unsaved changes (review file):** while there are changes that aren't in the file yet, an amber **Unsaved changes** badge shows in the header, and refreshing or closing the tab asks you to confirm before leaving. Saving into the file (or downloading the updated copy) clears it; **Save a copy…** doesn't, because the file you have open still lacks the changes.
+- **Not generated yet (builder):** once images are added, an amber **Not generated yet** badge shows, and refreshing or closing the page asks first, until you click **Generate review HTML** or export a gallery. It comes back if you change anything afterwards.
   - **Chrome and Edge:** when the file opens, a yellow bar offers **Allow editing**.
     - The first time, it opens a Save dialog on the file's own name: choose the same file and click **Replace**.
     - On later opens, it shows the browser's own prompt. Choose **Allow on every visit** and the bar should stop appearing, with **Save** (or Ctrl/⌘+S) writing straight into the file.
@@ -106,6 +115,7 @@ The gallery file has a title header, optional section headings with jump links, 
 - Markup can't be moved or edited after it's drawn. Use undo or clear instead.
 - In the PDF, markup is part of the image and can't be edited.
 - Drag-and-drop reordering in the builder needs a mouse or trackpad. On touch screens, use the ← → buttons.
+- The leave-page warning is the browser's own "Leave site?" box; its wording can't be changed.
 - Large batches at original size make large files. Use the max size and quality settings to keep them easy to share.
 
 ## Sample photos
@@ -130,7 +140,7 @@ image_notes_builder.html     the builder (the only file you need)
 example/                     a sample generated report, its exported PDF, and a sample photo gallery
 cc0_photos/                  public-domain photos used for the sample and screenshots
 readme_assets/               images used in this readme (sources in readme_assets/src/)
-shots/                       full-size screenshots
+shots/                       full-size screenshots of the builder, review file, PDF and gallery
 icon.svg                     app icon
 ```
 
