@@ -22,6 +22,8 @@
   button.primary:hover{background:var(--accent-d)}
   #status{font-size:12px;color:var(--muted);min-width:90px;text-align:right}
   #status.ok{color:var(--ok)}
+  #dirty{font-size:12px;font-weight:600;color:#a86b00;background:#fff4dc;border:1px solid #f1d58a;border-radius:999px;padding:3px 10px;white-space:nowrap}
+  #dirty::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#e0a100;margin-right:6px;vertical-align:1px}
   main{max-width:960px;margin:0 auto;padding:24px 20px 60px}
   .sub{font-size:13px;color:var(--muted);margin:0 0 18px}
   /* ---- cards ---- */
@@ -44,8 +46,8 @@
   .ttl.none{font-weight:500;color:#4b5263}
   .prev{font-size:13px;line-height:1.45;color:#4b5263;margin-top:6px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .prev.empty{color:var(--muted);font-style:italic}
-  .page.st-approved{border-color:#9bd8b5;box-shadow:inset 4px 0 0 #1f9d55}
-  .page.st-rejected{border-color:#f0b4b4;box-shadow:inset 4px 0 0 #d64545;background:#fafafa}
+  .page.st-approved{border-color:#9bd8b5}
+  .page.st-rejected{border-color:#f0b4b4;background:#fafafa}
   .page.st-rejected .stage img,.page.st-rejected .stage canvas{filter:grayscale(1);opacity:.35}
   .page.st-rejected .ttl,.page.st-rejected .prev{color:#8a909b}
   .stamp{pointer-events:none;position:absolute;top:8px;right:8px;z-index:3;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:6px;display:none;line-height:1.4}
@@ -191,6 +193,7 @@
   <input id="docTitle" placeholder="Untitled document">
   <div class="spacer"></div>
   <span id="status"></span>
+  <span id="dirty" hidden title="Changes are kept in this browser, but not yet in the HTML file. Click Save (Ctrl/⌘+S) to write them into the file.">Unsaved changes</span>
   <button id="saveHtml" title="Save your notes, markup and review status into this HTML file (Ctrl/⌘+S)">Save notes into file</button>
   <button id="saveCopy" hidden title="Save to a different file (leaves the current file as it is)">Save a copy…</button>
   <button class="primary" id="exportPdf">Export to PDF</button>
@@ -665,6 +668,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && saved.savedAt > (data.savedAt || 0)) {
+      window.__restoredUnsaved = true;
       data.title = saved.title;
       if (Array.isArray(saved.groups) && data.groups) saved.groups.forEach((g, k) => { if (data.groups[k] && g && typeof g.name === 'string') data.groups[k].name = g.name; });
       saved.items.forEach((s, i) => { if (data.items[i]) { data.items[i].title = s.title; data.items[i].notes = s.notes; if (typeof s.status === 'string') data.items[i].status = s.status; if (Array.isArray(s.marks)) data.items[i].marks = s.marks; } });
@@ -1019,7 +1023,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       if (!quiet) status('Saved in browser ✓', true);
     } catch (e) { if (!quiet) status('Browser storage full: use "Save notes into file"'); }
   }
-  function autosave() { clearTimeout(t); t = setTimeout(() => saveLocal(false), 400); }
+  // ---------- Unsaved-changes tracking: warn before refresh/close if edits aren't in the file yet ----------
+  let editSeq = 0, savedSeq = 0;
+  const isDirty = () => editSeq !== savedSeq;
+  function syncDirty() { $('dirty').hidden = !isDirty(); }
+  if (window.__restoredUnsaved) { delete window.__restoredUnsaved; editSeq = 1; syncDirty(); } // edits from an earlier visit are in the browser but not the file
+  function markClean(seq) { savedSeq = seq; syncDirty(); }
+  window.addEventListener('beforeunload', e => {
+    if (!isDirty()) return;
+    e.preventDefault(); e.returnValue = ''; // the browser shows its own "Leave site? Changes may not be saved" dialog
+    return '';
+  });
+  function autosave() { editSeq++; syncDirty(); clearTimeout(t); t = setTimeout(() => saveLocal(false), 400); }
   function status(s, ok) { const st = $('status'); st.textContent = s; st.className = ok ? 'ok' : ''; clearTimeout(status.t); status.t = setTimeout(() => st.textContent = '', 2500); }
   const fileBase = () => (data.title || 'image-notes').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'image-notes';
 
@@ -1049,6 +1064,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     clone.querySelectorAll('#viewSeg button').forEach(b => b.classList.remove('on'));
     clone.querySelector('#sub').textContent = '';
     clone.querySelector('#status').textContent = '';
+    clone.querySelector('#dirty').setAttribute('hidden', '');
     clone.querySelector('#saveHtml').textContent = SAVE_LABEL;
     clone.querySelector('#saveCopy').setAttribute('hidden', '');
     clone.querySelector('#allowBar').classList.remove('show');
@@ -1082,9 +1098,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   async function saveFile(asCopy) {
     if (saving) return; saving = true;
     clearTimeout(t); saveLocal(true); // flush the browser autosave now, quietly, so the file-save message stays visible
+    const seq = editSeq; // edits made while the save is running stay marked as unsaved
     try {
       const html = buildHtml();
-      if (!CAN_WRITE) { download(new Blob([html], { type: 'text/html' }), fileBase() + '.html'); status('Updated copy downloaded ✓', true); return; }
+      if (!CAN_WRITE) { download(new Blob([html], { type: 'text/html' }), fileBase() + '.html'); markClean(seq); status('Updated copy downloaded ✓', true); return; }
       let h = asCopy ? null : (fileHandle || await getStored());
       if (h) {
         let perm = await h.queryPermission({ mode: 'readwrite' });
@@ -1097,10 +1114,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       }
       await writeTo(h, html);
       if (asCopy) status(`Copy saved as ${h.name} ✓`, true);
-      else { showLinked(h); putStored(h); status(`Saved to ${h.name} ✓`, true); }
+      else { showLinked(h); putStored(h); markClean(seq); status(`Saved to ${h.name} ✓`, true); }
     } catch (e) {
       if (e && e.name === 'AbortError') status('Save cancelled');
-      else { console.error(e); download(new Blob([buildHtml()], { type: 'text/html' }), fileBase() + '.html'); status('Could not write the file, so a copy was downloaded'); }
+      else { console.error(e); download(new Blob([buildHtml()], { type: 'text/html' }), fileBase() + '.html'); markClean(seq); status('Could not write the file, so a copy was downloaded'); }
     } finally { saving = false; }
   }
   $('saveHtml').addEventListener('click', () => saveFile(false));
@@ -1123,6 +1140,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   $('allowX').addEventListener('click', hideBar);
   $('allowBtn').addEventListener('click', async () => {
     clearTimeout(t); saveLocal(true);
+    const seq = editSeq;
     try {
       let h = fileHandle || await getStored();
       if (h) {
@@ -1131,7 +1149,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       } else {
         h = await pick(thisFileName());
         await writeTo(h, buildHtml()); // links the file and saves the current notes into it
-        putStored(h);
+        putStored(h); markClean(seq);
       }
       showLinked(h); hideBar(); status(`Saving into ${h.name} is on ✓`, true);
     } catch (e) {

@@ -81,7 +81,7 @@ Images are compressed when you click **Generate HTML**, and your original files 
 ## Saving your work
 
 - **Auto-save:** notes, markup, review status and section names are saved in the browser as you type. If you reopen the same file in the same browser, they come back.
-- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. Do this before sending the file to someone, because auto-saved changes only live in your browser.
+- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. While there are changes not yet in the file, an amber **Unsaved changes** badge shows in the header, and refreshing or closing the tab asks you to confirm before leaving. Do this before sending the file to someone, because auto-saved changes only live in your browser.
   - **Chrome and Edge:** when the file opens, a yellow bar offers **Allow editing**.
     - The first time, it opens a Save dialog on the file's own name: choose the same file and click **Replace**.
     - On later opens, it shows the browser's own prompt. Choose **Allow on every visit** and the bar should stop appearing, with **Save** (or Ctrl/⌘+S) writing straight into the file.
