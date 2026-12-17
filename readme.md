@@ -10,7 +10,7 @@
 
 # Image Notes
 
-Image Notes turns a folder of photos into a report you can review and print. Drop a batch of images into the builder, sort them into named sections, and click **Generate HTML**. You get one standalone HTML file with every image embedded. Anyone can open that file to add notes, mark up the images, approve or disapprove each one, and export it all to PDF.
+Image Notes turns a folder of photos into a report you can review and print. Drop a batch of images into the builder, sort them into named sections, and click **Generate review HTML**. You get one standalone HTML file with every image embedded. Anyone can open that file to add notes, mark up the images, approve or disapprove each one, and export it all to PDF.
 
 There is nothing to install and no server. Everything runs in your browser, offline, and your photos are never uploaded.
 
@@ -19,7 +19,7 @@ There is nothing to install and no server. Everything runs in your browser, offl
 1. Download **`image_notes_builder.html`** and open it in Chrome, Edge, Firefox or Safari.
 2. Drop in your images, or click to choose them. A counter shows progress while they load.
 3. Put them in order, add sections, pick your image settings and give the report a title.
-4. Click **Generate HTML**. This downloads a single `.html` file with every image inside it.
+4. Click **Generate review HTML**. This downloads a single `.html` file with every image inside it. (Or click **Export photo gallery** for a plain themed gallery instead; see [Photo gallery export](#photo-gallery-export).)
 5. Open that file to write notes, mark up and review the images, then click **Export to PDF**.
 
 To see a finished result, open the sample in [`example/`](example/): a six-photo site visit with sections, markup and review status, plus the PDF it exported.
@@ -66,6 +66,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 | Grid view | Generated file | List view, or a grid of 2, 3 or 4 columns |
 | Save notes into file | Generated file | Saves your notes, markup and review status back into the same HTML file (Chrome/Edge), or downloads an updated copy in other browsers |
 | Export to PDF | Generated file | One image per page, with optional section title pages |
+| Photo gallery export | Builder | A second, themed standalone gallery file with a lightbox and no review features |
 
 ### Image settings
 
@@ -76,18 +77,29 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 | Max size (longest side) | 1200, 1600, 2000, 2560, 3200 px or original | 2000 px |
 | Numbering | Continuous, or restart in each section | Continuous |
 
-Images are compressed when you click **Generate HTML**, and your original files are not changed. The builder estimates how big the generated file will be before you generate it. In the sample, six photos totalling 6.2 MB came out as a 2.3 MB file using WebP at 75% and 1600 px. The PDF export always converts images to JPEG, so WebP and PNG files print correctly too. If your browser can't save WebP images, that option is turned off.
+Images are compressed when you click **Generate review HTML** or **Export photo gallery**, and your original files are not changed. The builder estimates how big the generated file will be before you generate it. In the sample, six photos totalling 6.2 MB came out as a 2.3 MB file using WebP at 75% and 1600 px. The PDF export always converts images to JPEG, so WebP and PNG files print correctly too. If your browser can't save WebP images, that option is turned off.
 
 ## Saving your work
 
 - **Auto-save:** notes, markup, review status and section names are saved in the browser as you type. If you reopen the same file in the same browser, they come back.
-- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. While there are changes not yet in the file, an amber **Unsaved changes** badge shows in the header, and refreshing or closing the tab asks you to confirm before leaving. Do this before sending the file to someone, because auto-saved changes only live in your browser.
+- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. While there are changes not yet in the file, an amber **Unsaved changes** badge shows in the header, and refreshing or closing the tab asks you to confirm before leaving. The builder page does the same: once images are added, a **Not generated yet** badge shows, and refreshing or closing asks first, until you generate a review file or export a gallery. Do this before sending the file to someone, because auto-saved changes only live in your browser.
   - **Chrome and Edge:** when the file opens, a yellow bar offers **Allow editing**.
     - The first time, it opens a Save dialog on the file's own name: choose the same file and click **Replace**.
     - On later opens, it shows the browser's own prompt. Choose **Allow on every visit** and the bar should stop appearing, with **Save** (or Ctrl/⌘+S) writing straight into the file.
     - **Not now** hides the bar; the Save button still asks when needed. **Save a copy…** writes to a different file instead.
   - **Firefox and Safari:** browsers there can't write to files on disk, so the button downloads an updated copy that you can use in place of the old one.
 - Once the file is generated, the images and their order are fixed. The generated file has no drag-and-drop, so reviewers can't rearrange the report by accident.
+
+## Photo gallery export
+
+Next to **Generate review HTML** there is a second export, **Export photo gallery**. It makes a plain, standalone HTML gallery of the same images, with no notes, markup, approval or PDF features. Before exporting you pick the look:
+
+- **Theme colours:** background, card, text and accent, each with a colour picker and a hex field. Presets (Light, Dark, Warm paper, Slate, Forest, Mono) fill the pickers in one click, and a warning appears if the text colour is hard to read on the background.
+- **Live preview** of the gallery using your uploaded thumbnails, updating as you change colours or options.
+- **Options:** gallery title (defaults to the document title), grid columns (auto, 2, 3 or 4), filenames as captions on/off, and section headings on/off using the builder's sections and numbering.
+- **Export** downloads `<title>_gallery.html`. The images are compressed with the same format, quality and max size settings as the review file, and the same size estimate is shown. Your last theme and options are remembered in the browser.
+
+The gallery file has a title header, optional section headings with jump links, a responsive grid, and a full-screen lightbox: click an image, then use the arrows, ← / → / Home / End, or swipe; Esc, ✕ or clicking the backdrop closes it. There is no drag-and-drop and nothing to edit, so it's safe to send as-is. A sample is in [`example/14_Harbor_Lane_gallery.html`](example/14_Harbor_Lane_gallery.html).
 
 ## Limits
 
@@ -115,7 +127,7 @@ Full credits are in [`cc0_photos/CREDITS.txt`](cc0_photos/CREDITS.txt).
 
 ```
 image_notes_builder.html     the builder (the only file you need)
-example/                     a sample generated report and its exported PDF
+example/                     a sample generated report, its exported PDF, and a sample photo gallery
 cc0_photos/                  public-domain photos used for the sample and screenshots
 readme_assets/               images used in this readme (sources in readme_assets/src/)
 shots/                       full-size screenshots
