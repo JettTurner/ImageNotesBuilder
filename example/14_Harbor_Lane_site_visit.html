@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>14 Harbor Lane: site visit</title>
@@ -135,42 +136,43 @@
 <body>
 <header>
   <svg class="logo" width="28" height="28" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-<rect x="5" y="9" width="28" height="24" rx="4" transform="rotate(-8 19 21)" fill="#c9d8fb"></rect>
-<rect x="9" y="11" width="30" height="26" rx="4" fill="#2f6fed"></rect>
-<path d="M13 32l7-8 5 5 4-4 6 7z" fill="#fff" opacity=".95"></path>
-<circle cx="31" cy="18" r="3" fill="#fff" opacity=".95"></circle>
-<rect x="26" y="27" width="17" height="17" rx="3.5" fill="#fff" stroke="#1f54c4" stroke-width="2"></rect>
-<path d="M30 33h9M30 37.5h6" stroke="#1f54c4" stroke-width="2" stroke-linecap="round"></path>
+<rect x="5" y="9" width="28" height="24" rx="4" transform="rotate(-8 19 21)" fill="#c9d8fb"/>
+<rect x="9" y="11" width="30" height="26" rx="4" fill="#2f6fed"/>
+<path d="M13 32l7-8 5 5 4-4 6 7z" fill="#fff" opacity=".95"/>
+<circle cx="31" cy="18" r="3" fill="#fff" opacity=".95"/>
+<rect x="26" y="27" width="17" height="17" rx="3.5" fill="#fff" stroke="#1f54c4" stroke-width="2"/>
+<path d="M30 33h9M30 37.5h6" stroke="#1f54c4" stroke-width="2" stroke-linecap="round"/>
 </svg>
   <input id="docTitle" placeholder="Untitled document">
   <div class="spacer"></div>
-  <span id="status" class="ok"></span>
-  <button id="saveHtml" title="Download a copy of this file with your current notes and markup saved inside it">Save notes into file</button>
+  <span id="status"></span>
+  <button id="saveHtml" title="Save your notes, markup and review status into this HTML file (Ctrl/⌘+S)">Save notes into file</button>
+  <button id="saveCopy" hidden title="Save to a different file (leaves the current file as it is)">Save a copy…</button>
   <button class="primary" id="exportPdf">Export to PDF</button>
   <div class="hbar">
     <div class="ctl">PDF <select id="pageSize"><option value="letter">Letter</option><option value="a4">A4</option></select>
       <select id="orient"><option value="p">Portrait</option><option value="l">Landscape</option></select>
-      <label id="secPagesWrap"><input type="checkbox" id="secPages"> Section title pages</label>
+      <label id="secPagesWrap" hidden><input type="checkbox" id="secPages"> Section title pages</label>
       <label title="Leave disapproved images out of the PDF"><input type="checkbox" id="skipRejected"> Skip disapproved</label></div>
     <div class="ctl">View <span class="seg" id="viewSeg">
-      <button data-v="1" title="One image per row, large" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>List</button>
-      <button data-v="2" title="Grid, 2 columns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="8" height="16" rx="1.5"></rect><rect x="13" y="4" width="8" height="16" rx="1.5"></rect></svg>2</button>
-      <button data-v="3" title="Grid, 3 columns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="5.5" height="16" rx="1.2"></rect><rect x="9.25" y="4" width="5.5" height="16" rx="1.2"></rect><rect x="16.5" y="4" width="5.5" height="16" rx="1.2"></rect></svg>3</button>
-      <button data-v="4" title="Grid, 4 columns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="9" height="8" rx="1.2"></rect><rect x="13" y="3" width="9" height="8" rx="1.2"></rect><rect x="2" y="13" width="9" height="8" rx="1.2"></rect><rect x="13" y="13" width="9" height="8" rx="1.2"></rect></svg>4</button>
+      <button data-v="1" title="One image per row, large"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>List</button>
+      <button data-v="2" title="Grid, 2 columns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg>2</button>
+      <button data-v="3" title="Grid, 3 columns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="5.5" height="16" rx="1.2"/><rect x="9.25" y="4" width="5.5" height="16" rx="1.2"/><rect x="16.5" y="4" width="5.5" height="16" rx="1.2"/></svg>3</button>
+      <button data-v="4" title="Grid, 4 columns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="9" height="8" rx="1.2"/><rect x="13" y="3" width="9" height="8" rx="1.2"/><rect x="2" y="13" width="9" height="8" rx="1.2"/><rect x="13" y="13" width="9" height="8" rx="1.2"/></svg>4</button>
     </span></div>
     <button id="selAllBtn" title="Select every image (Ctrl/⌘+A)">Select all</button>
-    <span class="review" id="review"><b class="a">4 approved</b>·<b class="d">1 disapproved</b>·<span>1 to review</span></span>
+    <span class="review" id="review"></span>
   </div>
   <div class="selbar" id="selBar">
-    <b id="selN">0 of 6 selected</b>
-    <button class="ap" id="bulkAp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Approve</button>
-    <button class="dp" id="bulkDp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>Disapprove</button>
+    <b id="selN"></b>
+    <button class="ap" id="bulkAp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Approve</button>
+    <button class="dp" id="bulkDp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>Disapprove</button>
     <button id="bulkClr" title="Remove the approve / disapprove status">Clear status</button>
     <button id="selNone">Deselect</button>
     <span class="hint">Shift-click a checkbox for a range · Ctrl/⌘-click an image to add it · Esc to deselect</span>
   </div>
 </header>
-<main class="">
+<main>
   <p class="sub" id="sub"></p>
   <div id="pages"></div>
 </main>
@@ -597,7 +599,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   const titleEl = $('docTitle');
   titleEl.value = data.title || '';
   document.title = data.title || 'Image Notes';
-  $('sub').textContent = `${data.items.length} image${data.items.length === 1 ? '' : 's'}${(data.groups || []).length ? ` in ${data.groups.length} section${data.groups.length > 1 ? 's' : ''}` : ''} · notes and markup auto-save in this browser · use “Save notes into file” to keep them inside the HTML`;
+  $('sub').textContent = `${data.items.length} image${data.items.length === 1 ? '' : 's'}${(data.groups || []).length ? ` in ${data.groups.length} section${data.groups.length > 1 ? 's' : ''}` : ''} · notes and markup auto-save in this browser · click “Save notes into file” (Ctrl/⌘+S) to write them into the HTML`;
 
   // ---------- Markup (draw over image) ----------
   const ICON = {
@@ -863,20 +865,33 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
 
   let t;
-  function autosave() {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      try {
-        localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), title: data.title, groups: (data.groups || []).map(g => ({ name: g.name })), items: data.items.map(x => ({ title: x.title, notes: x.notes, marks: x.marks || [], status: x.status || '' })) }));
-        status('Saved in browser ✓', true);
-      } catch (e) { status('Browser storage full: use "Save notes into file"'); }
-    }, 400);
+  function saveLocal(quiet) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), title: data.title, groups: (data.groups || []).map(g => ({ name: g.name })), items: data.items.map(x => ({ title: x.title, notes: x.notes, marks: x.marks || [], status: x.status || '' })) }));
+      if (!quiet) status('Saved in browser ✓', true);
+    } catch (e) { if (!quiet) status('Browser storage full: use "Save notes into file"'); }
   }
+  function autosave() { clearTimeout(t); t = setTimeout(() => saveLocal(false), 400); }
   function status(s, ok) { const st = $('status'); st.textContent = s; st.className = ok ? 'ok' : ''; clearTimeout(status.t); status.t = setTimeout(() => st.textContent = '', 2500); }
   const fileBase = () => (data.title || 'image-notes').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'image-notes';
 
-  // Save a fresh copy of this HTML with the current notes embedded
-  $('saveHtml').addEventListener('click', () => {
+  // ---------- Save notes into file ----------
+  // Chrome / Edge: the File System Access API lets the page write straight back to this HTML file.
+  // The first save opens a Save dialog (pick this same file and confirm Replace); after that each save
+  // overwrites it silently. The chosen file is remembered in this browser (IndexedDB), so after reopening
+  // only a one-click permission prompt is needed. Other browsers: falls back to downloading a copy.
+  const CAN_WRITE = typeof window.showSaveFilePicker === 'function';
+  const SAVE_LABEL = 'Save notes into file';
+  let fileHandle = null;
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    const r = indexedDB.open('image-notes-files', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('h');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const tx = r.result.transaction('h', mode), q = fn(tx.objectStore('h')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); };
+  });
+  const getStored = () => idb('readonly', st => st.get(data.id)).catch(() => null);
+  const putStored = h => idb('readwrite', st => st.put(h, data.id)).catch(() => {});
+  function buildHtml() {
     data.savedAt = Date.now();
     const clone = document.documentElement.cloneNode(true);
     clone.querySelector('#pages').innerHTML = '';
@@ -886,15 +901,55 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     clone.querySelectorAll('#viewSeg button').forEach(b => b.classList.remove('on'));
     clone.querySelector('#sub').textContent = '';
     clone.querySelector('#status').textContent = '';
+    clone.querySelector('#saveHtml').textContent = SAVE_LABEL;
+    clone.querySelector('#saveCopy').setAttribute('hidden', '');
     clone.querySelector('#lightbox img').removeAttribute('src');
     clone.querySelector('#lightbox').removeAttribute('style');
     clone.querySelector('#docTitle').removeAttribute('value');
     clone.querySelector('title').textContent = data.title || 'Image Notes';
     clone.querySelector('#doc-data').textContent = JSON.stringify(data).replace(/</g, '\\u003c');
-    const html = '<!DOCTYPE html>\n' + clone.outerHTML;
-    download(new Blob([html], { type: 'text/html' }), fileBase() + '.html');
-    status('File saved ✓', true);
-  });
+    return '<!DOCTYPE html>\n' + clone.outerHTML;
+  }
+  const thisFileName = () => { try { const n = decodeURIComponent(location.pathname.split('/').pop() || ''); if (/\.html?$/i.test(n)) return n; } catch (e) {} return fileBase() + '.html'; };
+  async function writeTo(h, html) { const w = await h.createWritable(); await w.write(new Blob([html], { type: 'text/html' })); await w.close(); }
+  function pick(name) {
+    return window.showSaveFilePicker({ suggestedName: name, id: 'image-notes', types: [{ description: 'HTML file', accept: { 'text/html': ['.html', '.htm'] } }] });
+  }
+  function showLinked(h) {
+    fileHandle = h;
+    $('saveHtml').textContent = 'Save'; $('saveHtml').title = `Save into ${h.name} (Ctrl/⌘+S)`;
+    $('saveCopy').hidden = false;
+  }
+  let saving = false;
+  async function saveFile(asCopy) {
+    if (saving) return; saving = true;
+    clearTimeout(t); saveLocal(true); // flush the browser autosave now, quietly, so the file-save message stays visible
+    try {
+      const html = buildHtml();
+      if (!CAN_WRITE) { download(new Blob([html], { type: 'text/html' }), fileBase() + '.html'); status('Updated copy downloaded ✓', true); return; }
+      let h = asCopy ? null : (fileHandle || await getStored());
+      if (h) {
+        let perm = await h.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') perm = await h.requestPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') h = null;
+      }
+      if (!h) {
+        if (!asCopy) status('Choose this same file and click Replace');
+        h = await pick(asCopy ? fileBase() + '_copy.html' : thisFileName());
+      }
+      await writeTo(h, html);
+      if (asCopy) status(`Copy saved as ${h.name} ✓`, true);
+      else { showLinked(h); putStored(h); status(`Saved to ${h.name} ✓`, true); }
+    } catch (e) {
+      if (e && e.name === 'AbortError') status('Save cancelled');
+      else { console.error(e); download(new Blob([buildHtml()], { type: 'text/html' }), fileBase() + '.html'); status('Could not write the file, so a copy was downloaded'); }
+    } finally { saving = false; }
+  }
+  $('saveHtml').addEventListener('click', () => saveFile(false));
+  $('saveCopy').addEventListener('click', () => saveFile(true));
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(false); } });
+  if (!CAN_WRITE) $('saveHtml').title = 'This browser cannot write to files directly, so this downloads an updated copy (Chrome or Edge can save over the file itself)';
+  else getStored().then(h => { if (h) showLinked(h); });
 
   function download(blob, name) {
     const a = document.createElement('a');
@@ -992,6 +1047,5 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   }
 })();
 </script>
-
-
-</body></html>
+</body>
+</html>

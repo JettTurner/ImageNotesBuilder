@@ -64,7 +64,7 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 | Approve / disapprove | Generated file | Disapproved images are greyed out, and the status is shown in the PDF |
 | Bulk review | Generated file | Select several images (Shift / Ctrl-click) and approve or disapprove them together |
 | Grid view | Generated file | List view, or a grid of 2, 3 or 4 columns |
-| Save notes into file | Generated file | Downloads a copy of the file with your notes, markup and review status inside it |
+| Save notes into file | Generated file | Saves your notes, markup and review status back into the same HTML file (Chrome/Edge), or downloads an updated copy in other browsers |
 | Export to PDF | Generated file | One image per page, with optional section title pages |
 
 ### Image settings
@@ -81,7 +81,9 @@ Images are compressed when you click **Generate HTML**, and your original files 
 ## Saving your work
 
 - **Auto-save:** notes, markup, review status and section names are saved in the browser as you type. If you reopen the same file in the same browser, they come back.
-- **Save notes into file:** downloads a new copy of the HTML with everything written inside it. Use this before sending the file to someone else, because auto-saved changes stay in your browser.
+- **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. Do this before sending the file to someone, because auto-saved changes only live in your browser.
+  - **Chrome and Edge:** the first time, a Save dialog opens on the file's own name. Choose the same file and click **Replace**. After that the button reads **Save** and each save overwrites the file without asking. The browser remembers the file, so after reopening it you may just be asked once to allow editing. **Save a copy…** writes to a different file instead.
+  - **Firefox and Safari:** browsers there can't write to files on disk, so the button downloads an updated copy that you can use in place of the old one.
 - Once the file is generated, the images and their order are fixed. The generated file has no drag-and-drop, so reviewers can't rearrange the report by accident.
 
 ## Limits
