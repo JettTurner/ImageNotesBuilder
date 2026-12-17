@@ -37,11 +37,11 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 - Choose numbering that runs straight through (1, 2, 3…) or restarts in each section (1.1, 1.2, 2.1…).
 
 #### 2. Review (the generated file)
-- Give each image a caption and notes.
-- Click **Mark up** to draw on an image.
-- Click **Approve** or **Disapprove** on each image. The header keeps a running count of approved, disapproved and still-to-review images.
-- Use **View** in the header to switch between **List** (one large image per row) and a **grid of 2, 3 or 4 columns**, so you can scan many photos at once. The file remembers your choice, and on narrow screens the grid uses fewer columns.
-- Select several images with the checkbox on each card. **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) on an image adds it to the selection, and **Ctrl/⌘+A** or **Select all** selects everything. A bar then lets you **Approve**, **Disapprove** or **Clear status** for all of them at once. Press **Esc** to deselect.
+- Each image is a card showing its thumbnail (with any markup), number, caption, review status and the first lines of its notes. **Click a card** to open it in the editor.
+- In the editor, give the image a caption and notes, click **Mark up** to draw on it, and click **Approve** or **Disapprove**. Everything you type shows on the card straight away. The header keeps a running count of approved, disapproved and still-to-review images.
+- Use **←** and **→** (or the side buttons) to move between shots without leaving the editor; while you are typing, the arrows move the cursor instead. Click the image to see it full size. Press **Esc**, click **✕** or click outside the editor to close it.
+- Use **View** in the header to switch between **List** (one card per row, thumbnail beside the text) and a **grid of 2, 3 or 4 columns**, so you can scan many photos at once. The file remembers your choice, and on narrow screens the grid uses fewer columns.
+- Select several images with the checkbox on each card. **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) on a card adds it to the selection without opening it, and **Ctrl/⌘+A** or **Select all** selects everything. A bar then lets you **Approve**, **Disapprove** or **Clear status** for all of them at once. Press **Esc** to deselect.
 
 #### 3. Export
 - **Export to PDF** puts one image per page, with its caption, notes and any markup. Long notes continue onto the next page.
