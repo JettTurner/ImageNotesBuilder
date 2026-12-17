@@ -82,7 +82,10 @@ Images are compressed when you click **Generate HTML**, and your original files 
 
 - **Auto-save:** notes, markup, review status and section names are saved in the browser as you type. If you reopen the same file in the same browser, they come back.
 - **Save notes into file** (or **Ctrl/⌘+S**) writes everything back into the HTML file itself. Do this before sending the file to someone, because auto-saved changes only live in your browser.
-  - **Chrome and Edge:** the first time, a Save dialog opens on the file's own name. Choose the same file and click **Replace**. After that the button reads **Save** and each save overwrites the file without asking. The browser remembers the file, so after reopening it you may just be asked once to allow editing. **Save a copy…** writes to a different file instead.
+  - **Chrome and Edge:** when the file opens, a yellow bar offers **Allow editing**.
+    - The first time, it opens a Save dialog on the file's own name: choose the same file and click **Replace**.
+    - On later opens, it shows the browser's own prompt. Choose **Allow on every visit** and the bar should stop appearing, with **Save** (or Ctrl/⌘+S) writing straight into the file.
+    - **Not now** hides the bar; the Save button still asks when needed. **Save a copy…** writes to a different file instead.
   - **Firefox and Safari:** browsers there can't write to files on disk, so the button downloads an updated copy that you can use in place of the old one.
 - Once the file is generated, the images and their order are fixed. The generated file has no drag-and-drop, so reviewers can't rearrange the report by accident.
 

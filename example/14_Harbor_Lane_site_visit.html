@@ -99,6 +99,13 @@
   /* ---- selection ---- */
   .pick{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;flex:none;margin:0}
   .page.picked{outline:3px solid var(--accent);outline-offset:-1px}
+  .allowbar{flex-basis:100%;display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#fff8e6;border:1px solid #f1d58a;border-radius:10px;padding:7px 10px;font-size:13px;color:#5c4a12}
+  .allowbar.show{display:flex}
+  .allowbar svg{width:18px;height:18px;flex:none;color:#b7860b}
+  .allowbar .msg{flex:1;min-width:220px}
+  .allowbar button{padding:5px 12px;font-size:13px}
+  .allowbar .x{border:0;background:transparent;color:#8a7430;padding:4px 8px}
+  .allowbar .x:hover{background:#f6e7bd}
   .selbar{flex-basis:100%;display:none;align-items:center;gap:8px;flex-wrap:wrap;background:#eef3ff;border:1px solid #cfdcfb;border-radius:10px;padding:6px 10px;font-size:13px}
   .selbar.show{display:flex}
   .selbar b{color:var(--accent-d)}
@@ -162,6 +169,12 @@
     </span></div>
     <button id="selAllBtn" title="Select every image (Ctrl/⌘+A)">Select all</button>
     <span class="review" id="review"></span>
+  </div>
+  <div class="allowbar" id="allowBar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    <span class="msg" id="allowMsg"></span>
+    <button class="primary" id="allowBtn">Allow editing</button>
+    <button class="x" id="allowX" title="Hide (you can still save with the Save button)">Not now</button>
   </div>
   <div class="selbar" id="selBar">
     <b id="selN"></b>
@@ -903,6 +916,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     clone.querySelector('#status').textContent = '';
     clone.querySelector('#saveHtml').textContent = SAVE_LABEL;
     clone.querySelector('#saveCopy').setAttribute('hidden', '');
+    clone.querySelector('#allowBar').classList.remove('show');
     clone.querySelector('#lightbox img').removeAttribute('src');
     clone.querySelector('#lightbox').removeAttribute('style');
     clone.querySelector('#docTitle').removeAttribute('value');
@@ -949,7 +963,45 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   $('saveCopy').addEventListener('click', () => saveFile(true));
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(false); } });
   if (!CAN_WRITE) $('saveHtml').title = 'This browser cannot write to files directly, so this downloads an updated copy (Chrome or Edge can save over the file itself)';
-  else getStored().then(h => { if (h) showLinked(h); });
+  // ---------- On open: ask once for permission to save into this file ----------
+  // Browsers only show a permission prompt after a click, so a bar appears on open with an "Allow editing"
+  // button. If this file was linked before, the click shows Chrome/Edge's prompt with "Allow on every visit";
+  // once that is chosen, later opens need nothing and the bar stays hidden.
+  const bar = $('allowBar'), msg = $('allowMsg');
+  const hideBar = () => bar.classList.remove('show');
+  function showBar(h) {
+    msg.innerHTML = h
+      ? `To save notes straight into <b></b>, click <b>Allow editing</b>, then choose <b>Allow on every visit</b> so you aren't asked again.`
+      : `To let <b>Save</b> write straight into this file, click <b>Allow editing</b>, pick this same file (<b></b>) and click <b>Replace</b>. This is needed once.`;
+    msg.querySelectorAll('b')[h ? 0 : 2].textContent = h ? h.name : thisFileName();
+    bar.classList.add('show');
+  }
+  $('allowX').addEventListener('click', hideBar);
+  $('allowBtn').addEventListener('click', async () => {
+    clearTimeout(t); saveLocal(true);
+    try {
+      let h = fileHandle || await getStored();
+      if (h) {
+        const perm = await h.requestPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') { status('Editing not allowed: Save will ask again'); return; }
+      } else {
+        h = await pick(thisFileName());
+        await writeTo(h, buildHtml()); // links the file and saves the current notes into it
+        putStored(h);
+      }
+      showLinked(h); hideBar(); status(`Saving into ${h.name} is on ✓`, true);
+    } catch (e) {
+      if (e && e.name === 'AbortError') status('Cancelled'); else { console.error(e); status('Could not get access to the file'); }
+    }
+  });
+  if (CAN_WRITE) getStored().then(async h => {
+    if (h) {
+      showLinked(h);
+      let perm = 'prompt'; try { perm = await h.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+      if (perm === 'granted') { status(`Saving into ${h.name} ✓`, true); return; }
+    }
+    showBar(h);
+  });
 
   function download(blob, name) {
     const a = document.createElement('a');
