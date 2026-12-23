@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Notes Builder</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%3E%3Crect%20x%3D%225%22%20y%3D%229%22%20width%3D%2228%22%20height%3D%2224%22%20rx%3D%224%22%20transform%3D%22rotate%28-8%2019%2021%29%22%20fill%3D%22%23c9d8fb%22/%3E%3Crect%20x%3D%229%22%20y%3D%2211%22%20width%3D%2230%22%20height%3D%2226%22%20rx%3D%224%22%20fill%3D%22%232f6fed%22/%3E%3Cpath%20d%3D%22M13%2032l7-8%205%205%204-4%206%207z%22%20fill%3D%22%23fff%22%20opacity%3D%22.95%22/%3E%3Ccircle%20cx%3D%2231%22%20cy%3D%2218%22%20r%3D%223%22%20fill%3D%22%23fff%22%20opacity%3D%22.95%22/%3E%3Crect%20x%3D%2226%22%20y%3D%2227%22%20width%3D%2217%22%20height%3D%2217%22%20rx%3D%223.5%22%20fill%3D%22%23fff%22%20stroke%3D%22%231f54c4%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M30%2033h9M30%2037.5h6%22%20stroke%3D%22%231f54c4%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
+<style>
+  .logo{flex:none;display:block}
+  :root{--bg:#f3f4f7;--card:#fff;--ink:#1d2330;--muted:#6b7280;--line:#e3e6eb;--accent:#2f6fed;--accent-d:#1f54c4;--danger:#d64545}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
+  header h1{font-size:18px;margin:0;font-weight:650}
+  .spacer{flex:1}
+  input[type=text]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:260px;color:var(--ink)}
+  input[type=text]:focus{outline:2px solid #c9d8fb;border-color:var(--accent)}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:7px 12px;color:var(--ink)}
+  button:hover{background:#f0f2f5}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{background:var(--accent-d)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  #status{font-size:13px;color:var(--muted)}
+  #dirty{font-size:12px;font-weight:600;color:#a86b00;background:#fff4dc;border:1px solid #f1d58a;border-radius:999px;padding:3px 10px;white-space:nowrap}
+  #dirty::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#e0a100;margin-right:6px;vertical-align:1px}
+  main{max-width:1100px;margin:0 auto;padding:24px}
+  .steps{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;font-size:13px;color:var(--muted)}
+  .steps span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+  .steps b{color:var(--accent)}
+  #drop{border:2px dashed #b9c2d0;border-radius:14px;background:#fff;padding:34px;text-align:center;color:var(--muted);transition:.15s;cursor:pointer}
+  #drop.over{border-color:var(--accent);background:#eef3ff;color:var(--accent)}
+  #drop strong{color:var(--ink);font-size:16px;display:block;margin-bottom:4px}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px;font-size:14px;color:var(--muted)}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .tile .im{height:150px;background:#eef0f3;display:flex;align-items:center;justify-content:center}
+  .tile img{max-width:100%;max-height:100%;object-fit:contain}
+  .tile .bar{display:flex;align-items:center;gap:4px;padding:8px}
+  .tile .n{font-weight:700;color:var(--accent);font-size:13px}
+  .tile .f{font-size:12px;color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile button{padding:3px 7px;font-size:12px}
+  .tile .del{color:var(--danger)}
+  #progress{display:none;margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  #progress.show{display:block}
+  #progress .ptxt{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}
+  #progress .ptxt b{color:var(--accent)}
+  #progress .ptrack{height:10px;background:#e8ebf0;border-radius:999px;overflow:hidden}
+  #progress .pfill{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .15s}
+  #progress .pfile{font-size:12px;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile{cursor:grab;position:relative;transition:transform .12s,opacity .12s,box-shadow .12s}
+  .tile:active{cursor:grabbing}
+  .tile.dragging{opacity:.45;outline:2px dashed var(--accent);outline-offset:2px;box-shadow:none}
+  .tile.dragging .im,.tile.dragging .bar{visibility:hidden}
+  .tile.dragging{background:#eef3ff}
+  .tile .grip{color:#a0a8b6;font-size:14px;letter-spacing:-2px;user-select:none}
+  .hint{font-size:12px;color:var(--muted)}
+  select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink)}
+  .settings{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:12px}
+  .settings summary{cursor:pointer;padding:12px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px;list-style:none}
+  .settings summary::-webkit-details-marker{display:none}
+  .settings summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+  .settings[open] summary::before{transform:rotate(90deg)}
+  .settings summary .est{margin-left:auto;font-weight:400;font-size:13px;color:var(--muted)}
+  .settings .body{display:flex;flex-wrap:wrap;gap:18px 26px;padding:4px 16px 16px;font-size:13px;color:var(--muted)}
+  .settings label{display:flex;flex-direction:column;gap:6px}
+  .settings label span{font-weight:600;color:var(--ink)}
+  .settings input[type=range]{width:180px;accent-color:var(--accent)}
+  .settings .help{flex-basis:100%;font-size:12px;margin:0}
+  .tbtns{display:flex;gap:8px}
+  .tile.sec{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;background:#f7f9ff;border-color:#cfdcfb;border-left:4px solid var(--accent);margin-top:6px}
+  .tile.sec .n{font-size:12px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+  .tile.sec .sec-name{flex:1;min-width:120px;font:inherit;font-size:16px;font-weight:650;border:1px solid transparent;border-radius:8px;padding:5px 8px;background:transparent;color:var(--ink);cursor:text}
+  .tile.sec .sec-name:hover{border-color:var(--line);background:#fff}
+  .tile.sec .sec-name:focus{outline:2px solid #c9d8fb;border-color:var(--accent);background:#fff}
+  .tile.sec .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+  .tile.sec.dragging{background:#eef3ff}
+  .tile.sec.dragging > *{visibility:hidden}
+  #grid{user-select:none}
+  #grid .sec-name{user-select:text}
+  .tile.sel{outline:3px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 6px rgba(47,111,237,.12)}
+  .tile.sel::after{content:"✓";position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:2}
+  .tile.sec.sel::after{top:50%;margin-top:-11px;right:auto;left:-11px}
+  .tile.carried{display:none}
+  .tile.dragging.multi::before{content:attr(data-count);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:15px;visibility:visible;z-index:2}
+  .tile .stack{position:absolute;top:8px;left:8px;z-index:3;background:var(--accent);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  .tile.dragging .stack{display:none}
+  .selbar{font-size:13px;color:var(--accent)}
+  .selbar button{padding:2px 8px;font-size:12px;margin-left:4px}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:30px;font-size:14px}
+  /* ---- photo gallery export ---- */
+  #galModal{position:fixed;inset:0;background:rgba(10,12,18,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+  #galModal.open{display:flex}
+  .gm{background:#fff;border-radius:16px;width:min(1120px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35);overflow:hidden}
+  .gm-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line)}
+  .gm-head h2{margin:0;font-size:17px;font-weight:650}
+  .gm-head .sub{font-size:13px;color:var(--muted)}
+  .gm-head .x{margin-left:auto;width:34px;height:34px;border-radius:50%;padding:0;font-size:18px;line-height:1}
+  .gm-body{display:flex;min-height:0;flex:1}
+  .gm-opts{width:400px;flex:none;padding:18px 22px;overflow:auto;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:16px;font-size:13px;color:var(--muted)}
+  .gm-opts .lab{font-size:12px;font-weight:600;color:var(--ink);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+  .gm-opts input[type=text]{width:100%;min-width:0}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  .preset{display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 6px;font-size:13px;border-radius:999px}
+  .preset .sw{display:flex;border-radius:999px;overflow:hidden;border:1px solid rgba(0,0,0,.15)}
+  .preset .sw i{display:block;width:10px;height:18px}
+  .preset.on{border-color:var(--accent);box-shadow:0 0 0 2px #c9d8fb}
+  .colors{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .color{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}
+  .color input[type=color]{width:34px;height:30px;border:0;padding:0;background:none;cursor:pointer;border-radius:6px}
+  .color input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  .color input[type=color]::-webkit-color-swatch{border:1px solid rgba(0,0,0,.15);border-radius:6px}
+  .color .cl{display:flex;flex-direction:column;min-width:0}
+  .color .cl span{font-size:12px;font-weight:600;color:var(--ink)}
+  .color .cl input[type=text]{min-width:0;width:84px;font-size:12px;padding:2px 6px;border:1px solid transparent;border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:lowercase}
+  .color .cl input[type=text]:hover{border-color:var(--line)}
+  .contrast{font-size:12px;border-radius:8px;padding:6px 10px;background:#fff4dc;color:#a86b00;border:1px solid #f1d58a;display:none}
+  .contrast.show{display:block}
+  .gm-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+  .gm-row label{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}
+  .gm-prev{flex:1;min-width:0;background:#e9ebf0;padding:18px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  .gm-prev .lab{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  #gPrev{flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid rgba(0,0,0,.1);background:var(--g-bg);color:var(--g-text);padding:18px;font-family:system-ui,sans-serif}
+  #gPrev .pt{font-size:20px;font-weight:700;letter-spacing:-.01em}
+  #gPrev .pm{font-size:11px;color:var(--g-muted);margin-top:3px}
+  #gPrev .pj{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  #gPrev .pj span{font-size:10px;color:var(--g-accent);border:1px solid var(--g-line);background:var(--g-card);border-radius:999px;padding:3px 8px}
+  #gPrev .ps{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px}
+  #gPrev .ps b{font-size:9px;font-weight:700;color:#fff;background:var(--g-accent);border-radius:4px;padding:2px 6px}
+  #gPrev .ps span{font-size:13px;font-weight:650}
+  #gPrev .pg{display:grid;gap:10px;grid-template-columns:repeat(var(--pc),minmax(0,1fr));margin-top:12px}
+  #gPrev figure{margin:0;background:var(--g-card);border:1px solid var(--g-line);border-radius:9px;overflow:hidden}
+  #gPrev .ph{aspect-ratio:4/3;background:var(--g-line);overflow:hidden}
+  #gPrev .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  #gPrev figcaption{display:flex;gap:5px;padding:5px 8px;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #gPrev figcaption b{color:var(--g-accent)}
+  #gPrev.nocap figcaption{display:none}
+  .gm-foot{display:flex;align-items:center;gap:12px;padding:14px 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .gm-foot .spacer{flex:1}
+  @media (max-width:860px){.gm-body{flex-direction:column;overflow:auto}.gm-opts{width:auto;border-right:0;border-bottom:1px solid var(--line)}.gm-prev{min-height:360px}}
+  /* ---- video tiles ---- */
+  .tile.vid .im{position:relative;background:#111}
+  .tile.vid .im img{width:100%;height:100%;object-fit:cover}
+  .tile .vbadge{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:600;border-radius:6px;padding:3px 7px;font-variant-numeric:tabular-nums}
+  .tile .vwarn{position:absolute;right:8px;bottom:8px;background:#fff4dc;color:#a86b00;border:1px solid #f1d58a;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px}
+  .tile .vset{padding:3px 8px;font-size:12px;white-space:nowrap}
+  .tile .vrow{display:flex;gap:6px;padding:0 8px 8px;align-items:center;font-size:11px;color:var(--muted)}
+  /* ---- video settings dialog ---- */
+  #vidModal{position:fixed;inset:0;background:rgba(10,12,18,.55);display:none;align-items:center;justify-content:center;z-index:45;padding:16px}
+  #vidModal.open{display:flex}
+  .vm{background:#fff;border-radius:16px;width:min(1180px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35);overflow:hidden}
+  .vm-body{display:flex;min-height:0;flex:1;overflow:auto}
+  .vm-left{flex:1;min-width:0;padding:16px 20px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line)}
+  .vm-right{width:380px;flex:none;padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;font-size:13px;color:var(--muted)}
+  .vm .lab{font-size:12px;font-weight:600;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
+  .vm-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:var(--ink)}
+  .vm-row label{display:flex;align-items:center;gap:6px}
+  .vm input[type=text]{min-width:0}
+  #vTc{width:130px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  #vFps{width:130px}
+  .vm .warn{font-size:12px;border-radius:8px;padding:6px 10px;background:#fff4dc;color:#a86b00;border:1px solid #f1d58a}
+  .vm .note{font-size:12px;color:var(--muted)}
+  .vplayer{position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:200px;max-height:48vh}
+  .vplayer video{max-width:100%;max-height:48vh;display:block}
+  .vplayer .ov{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.7);color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
+  .vscrub{position:relative;height:38px;background:#e8ebf0;border-radius:8px;cursor:pointer;overflow:hidden;touch-action:none}
+  .vscrub canvas{position:absolute;inset:0;width:100%;height:100%}
+  .vscrub .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);pointer-events:none}
+  .vscrub .cut{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+  .vctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .vctl button{padding:5px 9px;font-size:13px}
+  .vprog{display:none;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+  .vprog.show{display:flex}
+  .vprog .ptrack{height:8px;background:#e8ebf0;border-radius:999px;overflow:hidden}
+  .vprog .pfill{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .1s}
+  .clips{display:flex;flex-direction:column;gap:6px}
+  .clip{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}
+  .clip.cur{border-color:var(--accent);background:#f3f7ff}
+  .clip img{width:72px;height:40px;object-fit:cover;border-radius:5px;background:#222;flex:none}
+  .clip .ci{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .clip .ci input{font:inherit;font-size:13px;font-weight:600;border:1px solid transparent;border-radius:6px;padding:2px 6px;color:var(--ink);background:transparent;min-width:0;width:100%}
+  .clip .ci input:hover{border-color:var(--line)} .clip .ci input:focus{outline:2px solid #c9d8fb;border-color:var(--accent);background:#fff}
+  .clip .ci span{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;padding-left:6px}
+  .clip button{padding:3px 7px;font-size:12px}
+  .vm-foot{display:flex;align-items:center;gap:12px;padding:14px 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .vm-foot .spacer{flex:1}
+  @media (max-width:900px){.vm-body{flex-direction:column}.vm-left{border-right:0;border-bottom:1px solid var(--line)}.vm-right{width:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1 style="display:flex;align-items:center;gap:10px"><svg class="logo" width="28" height="28" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<rect x="5" y="9" width="28" height="24" rx="4" transform="rotate(-8 19 21)" fill="#c9d8fb"/>
+<rect x="9" y="11" width="30" height="26" rx="4" fill="#2f6fed"/>
+<path d="M13 32l7-8 5 5 4-4 6 7z" fill="#fff" opacity=".95"/>
+<circle cx="31" cy="18" r="3" fill="#fff" opacity=".95"/>
+<rect x="26" y="27" width="17" height="17" rx="3.5" fill="#fff" stroke="#1f54c4" stroke-width="2"/>
+<path d="M30 33h9M30 37.5h6" stroke="#1f54c4" stroke-width="2" stroke-linecap="round"/>
+</svg>Image Notes Builder</h1>
+  <input type="text" id="docTitle" placeholder="Document title (optional)">
+  <div class="spacer"></div>
+  <span id="status"></span>
+  <span id="dirty" hidden title="Images added here are not stored anywhere until you generate the review HTML or export a gallery. Refreshing or closing this page would lose them.">Not generated yet</span>
+  <button id="galOpen" disabled title="Export a standalone photo gallery (no review features) in your own theme colours">Export photo gallery</button>
+  <button class="primary" id="generate" disabled>Generate review HTML</button>
+</header>
+<main>
+  <div class="steps">
+    <span><b>1</b> Add your images and videos</span>
+    <span><b>2</b> Order them, group them into named sections</span>
+    <span><b>3</b> Generate review HTML: one file with every image embedded</span>
+    <span><b>4</b> Open that file, type notes, Export to PDF</span>
+    <span><b>or</b> Export a photo gallery in your own theme colours</span>
+  </div>
+  <div id="drop">
+    <strong>Drop images or videos here or click to choose</strong>
+    JPG, PNG, WebP, GIF, plus MP4 (H.264) or WebM videos, as many as you like. Everything stays on your computer.
+    <input type="file" id="fileInput" accept="image/*,video/*,.mov,.mkv" multiple hidden>
+  </div>
+  <div id="progress"><div class="ptxt"><span><span id="plabel">Loading images…</span> <b id="pcount">0 / 0</b></span><span id="ppct">0%</span></div>
+    <div class="ptrack"><div class="pfill" id="pfill"></div></div><div class="pfile" id="pfile"></div></div>
+  <details class="settings" id="settings">
+    <summary>Image settings <span class="est" id="est"></span></summary>
+    <div class="body">
+      <label><span>Format</span><select id="fmt"><option value="image/jpeg">JPEG (smallest for photos)</option><option value="image/webp">WebP (smaller still)</option><option value="image/png">PNG (lossless, large)</option></select></label>
+      <label><span>Quality <b id="qv"></b></span><input type="range" id="q" min="40" max="100" step="1"></label>
+      <label><span>Max size (longest side)</span><select id="max"><option value="1200">1200 px</option><option value="1600">1600 px</option><option value="2000">2000 px</option><option value="2560">2560 px</option><option value="3200">3200 px</option><option value="0">Original size</option></select></label>
+      <label><span>Numbering</span><select id="numbering"><option value="continuous">Continuous (1, 2, 3…)</option><option value="section">Restart in each section (1.1, 1.2, 2.1…)</option></select></label>
+      <p class="help">Images are compressed and converted when you generate the review HTML or export a gallery. Your original files are not changed. The PDF export always uses JPEG.</p>
+    </div>
+  </details>
+  <div class="toolbar">
+    <span><span id="count">No images yet</span> <span class="hint" id="dragHint" hidden>· drag tiles and sections to reorder · Shift-click or Ctrl/⌘-click to select several</span><span class="selbar" id="selBar" hidden>· <b id="selN"></b> selected: drag any of them to move together <button type="button" id="selClear">Clear</button></span></span>
+    <span class="tbtns"><button id="addSec" title="Add a named section to group images">＋ Add section</button><button id="clearAll" disabled>Clear all</button></span>
+  </div>
+  <div id="grid"><div class="empty">Your images will appear here.</div></div>
+</main>
+
+<div id="galModal">
+  <div class="gm" role="dialog" aria-modal="true" aria-labelledby="gmTitle">
+    <div class="gm-head"><div><h2 id="gmTitle">Export photo gallery</h2><div class="sub">A standalone HTML page with every image embedded: just a themed grid and a full-screen viewer, no notes or review tools.</div></div><button class="x" id="galClose" title="Close">✕</button></div>
+    <div class="gm-body">
+      <div class="gm-opts">
+        <div><div class="lab">Gallery title</div><input type="text" id="gTitle" placeholder="Photo gallery"></div>
+        <div><div class="lab">Preset themes</div><div class="presets" id="gPresets"></div></div>
+        <div><div class="lab">Theme colours</div>
+          <div class="colors">
+            <div class="color"><input type="color" id="gBg"><div class="cl"><span>Background</span><input type="text" id="gBgHex" maxlength="7" spellcheck="false"></div></div>
+            <div class="color"><input type="color" id="gCard"><div class="cl"><span>Card / surface</span><input type="text" id="gCardHex" maxlength="7" spellcheck="false"></div></div>
+            <div class="color"><input type="color" id="gText"><div class="cl"><span>Text</span><input type="text" id="gTextHex" maxlength="7" spellcheck="false"></div></div>
+            <div class="color"><input type="color" id="gAccent"><div class="cl"><span>Accent</span><input type="text" id="gAccentHex" maxlength="7" spellcheck="false"></div></div>
+          </div>
+          <div class="contrast" id="gContrast" style="margin-top:10px"></div>
+        </div>
+        <div><div class="lab">Layout</div>
+          <div class="gm-row">
+            <label>Columns <select id="gCols"><option value="auto">Responsive (fit to width)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+            <label><input type="checkbox" id="gCaps"> Filenames as captions</label>
+            <label><input type="checkbox" id="gSecs"> Section headings</label>
+          </div>
+        </div>
+      </div>
+      <div class="gm-prev"><div class="lab">Live preview</div><div id="gPrev"></div></div>
+    </div>
+    <div class="gm-foot"><span id="gEst"></span><span class="spacer"></span><button id="galCancel">Cancel</button><button class="primary" id="galExport">Export gallery</button></div>
+  </div>
+</div>
+
+<div id="vidModal">
+  <div class="vm" role="dialog" aria-modal="true" aria-labelledby="vmTitle">
+    <div class="gm-head"><div><h2 id="vmTitle">Video settings</h2><div class="sub" id="vmSub"></div></div><button class="x" id="vidClose" title="Close">✕</button></div>
+    <div class="vm-body">
+      <div class="vm-left">
+        <div class="vplayer"><video id="vPrev" muted playsinline preload="auto" draggable="false"></video><div class="ov" id="vOv">00:00:00:00 · frame 0</div></div>
+        <div class="vscrub" id="vScrub"><canvas id="vScrubCv"></canvas><div class="ph" id="vPh"></div></div>
+        <div class="vctl">
+          <button id="vPlay" title="Play / pause (Space)">▶ Play</button>
+          <button id="vStepB" title="Previous frame (← or ,)">◀ 1 frame</button>
+          <button id="vStepF" title="Next frame (→ or .)">1 frame ▶</button>
+          <button id="vAddCut" title="Start a new clip at the frame shown">＋ Add cut at this frame</button>
+          <span class="note">Keys: Space, ← →, , . </span>
+        </div>
+        <div class="vprog" id="vProg"><span id="vProgTxt">Scanning…</span><div class="ptrack"><div class="pfill" id="vProgFill"></div></div></div>
+        <div><div class="lab" style="margin-bottom:6px">Clips <span class="note" id="vClipN"></span></div><div class="clips" id="vClips"></div></div>
+      </div>
+      <div class="vm-right">
+        <div><div class="lab" style="margin-bottom:6px">Frame rate</div>
+          <div class="vm-row"><select id="vFps"><option value="23.976">23.976</option><option value="24">24</option><option value="25">25</option><option value="29.97">29.97</option><option value="30">30</option><option value="50">50</option><option value="59.94">59.94</option><option value="60">60</option><option value="custom">Custom…</option></select><input type="text" id="vFpsCustom" placeholder="e.g. 12.5" style="width:90px" hidden><span class="note" id="vFpsEst"></span></div>
+          <div class="note" style="margin-top:6px">The frame rate was estimated by playing about a second of the video. Check it against the source, because frame numbers and timecodes depend on it.</div>
+          <div class="warn" id="vFpsWarn" hidden>The frame rate changed after the cuts were scanned. Click Rescan so the cuts land on the right frames.</div>
+        </div>
+        <div><div class="lab" style="margin-bottom:6px">Start timecode</div>
+          <div class="vm-row"><input type="text" id="vTc" value="00:00:00:00" placeholder="HH:MM:SS:FF" spellcheck="false"><span class="note">HH:MM:SS:FF, non-drop</span></div>
+          <div class="warn" id="vTcWarn" hidden>Use HH:MM:SS:FF with frames below the frame rate.</div>
+        </div>
+        <div><div class="lab" style="margin-bottom:6px">Storage</div>
+          <div class="vm-row"><label><input type="radio" name="vStore" value="embed" id="vEmbed"> Embed in the review HTML</label><label><input type="radio" name="vStore" value="sidecar" id="vSidecar"> Keep as a separate file (sidecar)</label></div>
+          <div class="note" id="vStoreNote" style="margin-top:6px"></div>
+        </div>
+        <div><div class="lab" style="margin-bottom:6px">Cuts</div>
+          <div class="vm-row"><label><input type="checkbox" id="vDetect" checked> Detect cuts automatically</label><button id="vRescan">Rescan</button></div>
+          <div class="note" style="margin-top:6px">Hard cuts are found by comparing frames. Dissolves, fades and very fast motion can be missed or produce false cuts: use <b>Add cut at this frame</b> and the ✕ buttons to fix them. Off means the video is one continuous shot.</div>
+        </div>
+        <div class="note" id="vInfo"></div>
+      </div>
+    </div>
+    <div class="vm-foot"><span id="vFoot"></span><span class="spacer"></span><button id="vidCancel">Cancel</button><button class="primary" id="vidOk">Confirm settings</button></div>
+  </div>
+</div>
+
+<script id="gallery-template" type="text/plain">__GALLERY__</script>
+<script id="viewer-template" type="text/plain">__VIEWER__</script>
+<script>__BUILDER_JS__</script>
+</body>
+</html>

@@ -10,19 +10,19 @@
 
 # Image Notes
 
-Image Notes turns a folder of photos into a report you can review and print. Drop a batch of images into the builder, sort them into named sections, and click **Generate review HTML**. You get one standalone HTML file with every image embedded. Anyone can open that file, click a card to add a caption, notes and markup, approve or disapprove each image (or many at once), and export it all to PDF. If you just want to show the photos, **Export photo gallery** makes a second kind of file instead: a themed gallery in your own colours, with no review tools.
+Image Notes turns a folder of photos and video clips into a report you can review and print. Drop a batch of images and videos into the builder, sort them into named sections, and click **Generate review HTML**. You get one standalone HTML file with every image (and video, up to a size limit) embedded. Anyone can open that file, click a card to add a caption, notes and markup, approve or disapprove each image (or many at once), step through a video frame by frame and comment on a frame, a range of frames, a clip or the whole video, and export it all to PDF. If you just want to show the photos, **Export photo gallery** makes a second kind of file instead: a themed gallery in your own colours, with no review tools.
 
 There is nothing to install and no server. Everything runs in your browser, offline, and your photos are never uploaded.
 
 ## Get started
 
 1. Download **`image_notes_builder.html`** and open it in Chrome, Edge, Firefox or Safari.
-2. Drop in your images, or click to choose them. A counter shows progress while they load.
+2. Drop in your images and videos, or click to choose them. A counter shows progress while they load. For each video a **Video settings** dialog opens so you can confirm the frame rate and check the detected cuts.
 3. Put them in order, add sections, pick your image settings and give the report a title.
 4. Click **Generate review HTML**. This downloads a single `.html` file with every image inside it. (Or click **Export photo gallery** for a plain themed gallery instead; see [Photo gallery export](#photo-gallery-export).)
 5. Open that file to write notes, mark up and review the images, then click **Export to PDF**.
 
-To see a finished result, open the sample in [`example/`](example/): a six-photo site visit with sections, markup and review status, plus the PDF it exported.
+To see a finished result, open the samples in [`example/`](example/): a six-photo site visit with sections, markup and review status, plus the PDF it exported, and `video_review_example.html`, a short embedded video with three photos and a comment of each type.
 
 ## How it works
 
@@ -35,6 +35,8 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 - Select several tiles at once: **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) adds or removes one, and **Ctrl/⌘+A** selects everything. Drag any selected tile and the whole selection moves together, keeping its order. The ← → and ✕ buttons on a selected tile act on the whole selection. **Esc** or **Clear** deselects.
 - Click **Add section** to group images under a name, such as "Exterior & roof" or "Site & grounds". Drag a section header to move it; the images that follow it belong to it.
 - Choose numbering that runs straight through (1, 2, 3…) or restarts in each section (1.1, 1.2, 2.1…).
+- Drop in a video (MP4 with H.264 and WebM play in every browser; MOV, ProRes and HEVC files are skipped unless your browser can decode them). The builder plays a short part of it to estimate the frame rate and scans it for hard cuts, then opens **Video settings**: confirm or correct the frame rate (23.976, 24, 25, 29.97, 30, 50, 59.94, 60 or a custom value), set the start timecode (defaults to 00:00:00:00), and check the clip list. Cuts are found by comparing frames, so dissolves, fades and very fast motion can be missed or produce false cuts: scrub to a frame and click **Add cut at this frame**, or remove a cut with its ✕. Turn detection off for a single continuous shot.
+- Videos up to **300 MB** are embedded in the review file. Bigger files are referenced instead (a "sidecar"): the review file plays the video from the same folder, so keep the two files together. You can also choose the sidecar option for smaller files to keep the HTML small.
 - When you're ready, click **Generate review HTML** for the review file, or **Export photo gallery** for a themed gallery (see [Photo gallery export](#photo-gallery-export)). Until you've done one of these, an amber **Not generated yet** badge shows, and refreshing or closing the page asks you to confirm first, because the builder doesn't keep your images anywhere.
 
 #### 2. Review (the generated file)
@@ -43,9 +45,14 @@ To see a finished result, open the sample in [`example/`](example/): a six-photo
 - Use **←** and **→** (or the side buttons) to move between shots without leaving the editor; while you are typing, the arrows move the cursor instead. Click the image to see it full size. Press **Esc**, click **✕** or click outside the editor to close it.
 - Use **View** in the header to switch between **List** (one card per row, thumbnail beside the text) and a **grid of 2, 3 or 4 columns**, so you can scan many photos at once. The file remembers your choice, and on narrow screens the grid uses fewer columns.
 - Select several images with the checkbox on each card. **Shift-click** selects a range, **Ctrl-click** (⌘-click on Mac) on a card adds it to the selection without opening it, and **Ctrl/⌘+A** or **Select all** selects everything. A bar then lets you **Approve**, **Disapprove** or **Clear status** for all of them at once. Press **Esc** to deselect.
+- A video gets a player block instead of a single card: a clip list on the left, the picture with a **timecode · frame · seconds · clip** overlay, and a timeline of thumbnails underneath with white cut lines, a coloured dot for every comment and a bar for every range. Hover the timeline to see the frame (or the comment's marked-up still) before you click; scrub by dragging the playhead.
+- Keys while the player is active: **Space** play/pause, **←/→** one frame, **Shift+←/→** one second, **J/K/L** shuttle, **↑/↓** previous or next cut, **[ / ]** previous or next comment, **I/O** set the In and Out points, **C** comment on this frame, **Esc** clears In/Out.
+- Comment types: **Frame comment** (the current frame, with markup drawn over a still of it), **Range comment** (from In to Out), **Clip note** and **Video note** (general notes, no picture). Each comment becomes a card under the player, grouped by clip, with the same caption, notes, markup and approve/disapprove as a photo. Clicking a card seeks the video to that frame; **Show in video** in the editor does the same.
+- If the video was stored as a sidecar file and it isn't next to the HTML, the player shows a **Choose video file** button. When the HTML is opened straight from disk, the browser can play a sidecar video but won't let the page read its pixels, so the same button appears once before frame stills can be captured; choose the file and carry on.
 
 #### 3. Export
 - **Export to PDF** puts one image per page, with its caption, notes and any markup. Long notes continue onto the next page.
+- For a video: a text page with the video and clip notes, then for each clip a contact sheet of the commented frames (markup included, timecode under each, border in the status colour), then one page per frame or range comment with the still, video name, clip, timecode and frame number, notes and status.
 - You can choose Letter or A4, portrait or landscape, a title page for each section, and whether to leave disapproved images out.
 
 Just want to share the photos? Skip review and use [Photo gallery export](#photo-gallery-export) from the builder.
@@ -62,6 +69,7 @@ Just want to share the photos? Skip review and use [Photo gallery export](#photo
 | Live drag preview | Builder | Reorder images and sections with a live preview |
 | Multi-select | Builder | Shift-click or Ctrl/⌘-click several tiles, then drag or move them together |
 | Compress & convert | Builder | JPEG, WebP or PNG, a quality setting and a max size, with a size estimate |
+| Video settings | Builder | Frame-rate estimate you confirm, editable start timecode, automatic cut detection with manual add/remove, embed (up to 300 MB) or sidecar |
 | Click-to-edit cards | Generated file | Each image is a simple card; click it to open the editor with caption, notes, markup and review buttons |
 | Arrow-key navigation | Generated file | **←** / **→** move between shots in the editor (not while typing); **Esc** closes it |
 | Notes & captions | Generated file | A caption and a notes box for each image, previewed on its card |
@@ -69,10 +77,12 @@ Just want to share the photos? Skip review and use [Photo gallery export](#photo
 | Approve / disapprove | Generated file | Disapproved images are greyed out, and the status is shown in the PDF |
 | Bulk review | Generated file | Select several images (Shift / Ctrl-click) and approve or disapprove them together |
 | Grid view | Generated file | List view, or a grid of 2, 3 or 4 columns |
+| Video player | Generated file | Frame-accurate stepping with a timecode/frame overlay, clip list, thumbnail timeline with cut lines, comment markers and hover preview |
+| Video comments | Generated file | Frame comments with markup, range comments (In/Out), clip notes and video notes, each a card that seeks the video when clicked |
 | Save notes into file | Generated file | Saves your notes, markup and review status back into the same HTML file (Chrome/Edge), or downloads an updated copy in other browsers |
 | Allow-editing bar | Generated file | On open in Chrome/Edge, one click grants permission to save straight into the file |
 | Unsaved-changes warning | Generated file and builder | A badge shows work that isn't in a file yet, and refreshing or closing the page asks first |
-| Export to PDF | Generated file | One image per page, with optional section title pages |
+| Export to PDF | Generated file | One image per page, with optional section title pages; for videos a notes page, a contact sheet per clip and a page per frame or range comment |
 | Photo gallery export | Builder | A second, themed standalone gallery file with a lightbox and no review features |
 
 ### Image settings
@@ -117,6 +127,8 @@ The gallery file has a title header, optional section headings with jump links, 
 - Drag-and-drop reordering in the builder needs a mouse or trackpad. On touch screens, use the ← → buttons.
 - The leave-page warning is the browser's own "Leave site?" box; its wording can't be changed.
 - Large batches at original size make large files. Use the max size and quality settings to keep them easy to share.
+- Video: frame stepping relies on the browser's decoder and the frame rate you confirmed. Variable-frame-rate recordings (many phones) can be off by a frame. Frame accuracy was checked in Chrome; Firefox and Safari were not checked. Videos are not re-encoded, so a 300 MB embedded video makes a review file of about 400 MB; use the sidecar option when the file does not need to travel alone.
+- Cut detection finds hard cuts only. Dissolves, fades and fast motion can be missed or produce false cuts; fix them in Video settings before generating.
 
 ## Sample photos
 
@@ -136,8 +148,27 @@ Full credits are in [`cc0_photos/CREDITS.txt`](cc0_photos/CREDITS.txt).
 ## Repository layout
 
 ```
-image_notes_builder.html     the builder (the only file you need)
-example/                     a sample generated report, its exported PDF, and a sample photo gallery
+image_notes_builder.html     the builder (the only file you need); built from src/ by build.js
+build.js                     assembles image_notes_builder.html from the parts in src/ (run: node build.js)
+src/                         the source, one file per part:
+  builder.html                 builder page markup and CSS
+  builder-core.js              builder state, selection, settings, size estimate
+  builder-upload.js            drop zone, file picker, image decoding
+  builder-tiles.js             tiles, numbering, sections, drag-reorder, unsaved warning
+  builder-video.js             video probe, frame-rate estimate, cut detection, Video settings dialog
+  builder-generate.js          encoding and writing the review file
+  builder-gallery.js           the photo gallery export dialog
+  viewer.html                  review file markup and CSS
+  viewer-core.js               review file data, header, start-up
+  viewer-cards.js              cards, list and grid views, multi-select
+  viewer-editor.js             the editor modal and lightbox
+  viewer-markup.js             the draw-over tool (pen, highlighter, arrow, box)
+  viewer-video.js              the video player, timeline, comments
+  viewer-save.js               autosave, Save notes into file, Allow-editing bar
+  viewer-pdf.js                Export to PDF
+  gallery.html                 the photo gallery template
+  vendor/jspdf.umd.min.js      jsPDF, inlined into the review file
+example/                     a sample generated report, its exported PDF, a sample photo gallery and a sample video review
 cc0_photos/                  public-domain photos used for the sample and screenshots
 readme_assets/               images used in this readme (sources in readme_assets/src/)
 shots/                       full-size screenshots of the builder, review file, PDF and gallery
