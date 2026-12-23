@@ -9,7 +9,14 @@
     const doc = new jsPDF({ unit: 'pt', format: $('pageSize').value, orientation: $('orient').value });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const M = 40, CW = W - M * 2, LH = 14.5, footer = 24;
+    // the export moment is baked in: first-page header, every page footer, and the PDF's CreationDate
+    const exportedAt = new Date();
+    let stamp = exportedAt.toISOString().slice(0, 16).replace('T', ' ');
+    try { stamp = exportedAt.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+    stamp = 'Exported ' + stamp;
+    try { doc.setCreationDate(exportedAt); } catch (e) {}
     const title = (data.title || '').trim(), n = data.items.length;
+    try { doc.setProperties({ title: title || 'Image Notes', subject: `${title ? title + ' · ' : ''}${stamp}`, creator: 'Image Notes' }); } catch (e) {}
     const groups = data.groups || [], secPages = groups.length && $('secPages').checked;
     const gName = it => (typeof it.g === 'number' && it.g >= 0 && groups[it.g]) ? (groups[it.g].name || `Section ${it.g + 1}`) : '';
     let curPos = 0;
@@ -85,5 +92,12 @@
       }
       foot(i);
     });
+    // export stamp on every page (footer, centred) and in the first page's header
+    const pages = doc.getNumberOfPages();
+    for (let p = 1; p <= pages; p++) {
+      doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(150);
+      doc.text(stamp, W / 2, H - M / 2, { align: 'center' });
+      if (p === 1) doc.text(stamp, W - M, M - 14, { align: 'right' });
+    }
     doc.save(fileBase() + '.pdf');
   }

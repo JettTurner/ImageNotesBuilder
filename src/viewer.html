@@ -186,8 +186,11 @@
   .vhead{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
   .vhead .vmeta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
   .vhead .vcount{margin-left:auto;font-size:12px;color:var(--muted)}
-  .vmain{display:flex;gap:12px;min-height:0}
-  .vclips{width:210px;flex:none;display:flex;flex-direction:column;gap:6px;max-height:620px;overflow:auto}
+  /* The player column sets the height of the block; the clip list and the comment panel stretch to it and scroll inside
+     (their content is absolutely positioned so it never pushes the block taller) */
+  .vmain{display:flex;gap:12px;min-height:0;align-items:stretch}
+  .vclips{width:210px;flex:none;position:relative;min-height:0}
+  .vclips-in{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;overflow:auto;padding:1px}
   .vclip{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fff}
   .vclip:hover{border-color:#c9d1dd}
   .vclip.cur{border-color:var(--accent);background:#f3f7ff}
@@ -209,7 +212,8 @@
   .vctl label.vshow{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
   .vmk-bar{padding:6px 8px;background:#f5f7fb;border:1px solid var(--line);border-radius:10px}
   /* comment panel */
-  .vpanel{width:320px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0;max-height:min(760px,calc(62vh + 150px))}
+  .vpanel{width:320px;flex:none;position:relative;min-height:0}
+  .vp-in{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;min-height:0}
   .vp-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
   .vp-head .vp-n{font-weight:500;letter-spacing:0;text-transform:none;margin-left:auto}
   .vp-add{display:flex;flex-wrap:wrap;gap:5px}
@@ -231,15 +235,29 @@
   .vp-c .vp-line.empty{color:var(--muted);font-style:italic}
   .vp-c.st-rejected .vp-line,.vp-c.st-rejected .vp-tc{color:#8a909b}
   .vp-c.sel .vp-line{display:none}
+  /* selected: the note read-only with an Edit button; editing: the form with Done */
+  .vp-view{display:none;flex-direction:column;gap:5px;margin-top:6px}
+  .vp-c.sel:not(.edit) .vp-view{display:flex}
+  .vp-view .vp-vcap{font-size:13.5px;font-weight:600;white-space:pre-wrap;word-break:break-word}
+  .vp-view .vp-vnotes{font-size:13px;line-height:1.45;color:#2b3242;white-space:pre-wrap;word-break:break-word}
+  .vp-view .vp-vnotes.empty,.vp-view .vp-vcap.empty{color:var(--muted);font-style:italic;font-weight:500}
+  .vp-view .vp-vst{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  .vp-c.st-approved .vp-vst{color:#1f9d55} .vp-c.st-rejected .vp-vst{color:#d64545}
+  .vp-c.st-rejected .vp-vcap,.vp-c.st-rejected .vp-vnotes{color:#8a909b}
+  .vp-view .vp-vbtns{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+  .vp-view .vp-vbtns button{padding:5px 9px;font-size:12px}
   .vp-edit{display:none;flex-direction:column;gap:6px;margin-top:7px}
-  .vp-c.sel .vp-edit{display:flex}
+  .vp-c.edit .vp-edit{display:flex}
+  .vp-c.edit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset,0 4px 14px rgba(47,111,237,.12)}
   .vp-cap{width:100%;font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink);background:#fcfcfd}
   .vp-notes{width:100%;min-height:84px;font:inherit;font-size:13px;line-height:1.45;border:1px solid var(--line);border-radius:8px;padding:7px 8px;resize:vertical;color:var(--ink);background:#fcfcfd}
   .vp-cap:focus,.vp-notes:focus{outline:2px solid #c9d8fb;border-color:var(--accent);background:#fff}
   .vp-btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   .vp-btns .rv button{padding:5px 8px;font-size:12px}
   .vp-btns > button{padding:5px 8px;font-size:12px}
-  .vp-btns .vp-del{color:#d64545;margin-left:auto}
+  .vp-btns .vp-del{color:#d64545}
+  .vp-btns .vp-done{margin-left:auto}
+  .vp-btns .vp-draw.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .vp-c .vp-hint{font-size:11px;color:var(--muted)}
   .vov{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.72);color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:4px 9px;border-radius:6px;pointer-events:none;letter-spacing:.02em}
   .vov b{color:#ffd54f;font-weight:600}
@@ -280,8 +298,9 @@
   .ed-vbtns button{flex:1;padding:8px 10px;font-size:13px}
   .ed-vbtns .ed-del{color:#d64545}
   .ed-vid[hidden]{display:none}
-  @media (max-width:1100px){.vmain{flex-wrap:wrap}.vpanel{width:100%;max-height:420px}}
-  @media (max-width:900px){.vmain{flex-direction:column}.vclips{width:100%;flex-direction:row;overflow-x:auto;max-height:none}.vclip{min-width:200px}}
+  /* narrow screens: stacked, the panels go back to normal flow with a bounded height */
+  @media (max-width:1100px){.vmain{flex-wrap:wrap}.vpanel{width:100%;height:420px}}
+  @media (max-width:900px){.vmain{flex-direction:column}.vclips{width:100%;height:auto}.vclips-in{position:static;flex-direction:row;overflow-x:auto}.vclip{min-width:200px}.vpanel{height:auto}.vp-in{position:static}.vp-list{max-height:380px}}
   @media print{header,.pick,#editor,#lightbox{display:none}}
 </style>
 </head>

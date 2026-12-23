@@ -45,7 +45,7 @@
     el.innerHTML = `
       <div class="vhead"><span class="num">#${lab(it, i)}</span><span class="fname"></span><span class="vmeta"></span><span class="vcount"></span></div>
       <div class="vmain">
-        <div class="vclips"></div>
+        <div class="vclips"><div class="vclips-in"></div></div>
         <div class="vright">
           <div class="vstage"><video playsinline preload="auto" draggable="false"></video><canvas class="vmkcv" draggable="false"></canvas><div class="vdraw-hint">Draw mode · strokes go to the comment at this frame</div><div class="vov">Loading video…</div>
             <div class="vmiss" hidden><div class="vmiss-t"></div><button type="button" class="vpick">Choose video file</button><input type="file" accept="video/*" hidden></div></div>
@@ -62,9 +62,9 @@
             <label class="vshow" title="While playing, show each comment's markup briefly on its frame"><input type="checkbox" checked> Show markup while playing</label>
           </div>
           <div class="mk-bar vmk-bar"></div>
-          <div class="vkeys"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> · <kbd>[</kbd><kbd>]</kbd> comments · <kbd>↑</kbd><kbd>↓</kbd> cuts · <kbd>I</kbd><kbd>O</kbd> in/out · <kbd>C</kbd> frame comment · <kbd>D</kbd> draw · <kbd>Esc</kbd> stop drawing / clear in/out</div>
+          <div class="vkeys"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> · <kbd>[</kbd><kbd>]</kbd> comments · <kbd>↑</kbd><kbd>↓</kbd> cuts · <kbd>I</kbd><kbd>O</kbd> in/out · <kbd>C</kbd> frame comment · <kbd>D</kbd> draw · <kbd>Esc</kbd> close the comment editor / stop drawing / clear in/out</div>
         </div>
-        <div class="vpanel">
+        <div class="vpanel"><div class="vp-in">
           <div class="vp-head">Comments<span class="vp-n"></span></div>
           <div class="vp-add">
             <button data-a="frame" class="primary" title="Comment on this frame (C)">Frame comment</button>
@@ -73,13 +73,13 @@
             <button data-a="video" title="General note for the whole video">Video note</button>
           </div>
           <div class="vp-list"></div>
-        </div>
+        </div></div>
       </div>`;
     el.querySelector('.fname').textContent = it.name;
     el.querySelector('.vmeta').textContent = `${it.w}×${it.h} · ${(+it.fps).toFixed(it.fps % 1 ? 2 : 0)} fps · ${it.frames} frames · ${tcOf(it, it.frames - 1)} last frame${it.sidecar ? ' · sidecar file' : ''}`;
     pages.appendChild(el);
     const v = el.querySelector('video'), ov = el.querySelector('.vov'), tl = el.querySelector('.vtl'), tcv = tl.querySelector('canvas');
-    const P = { it, i, el, v, cur: 0, inF: null, outF: null, ready: false, markers: [], hoverCmt: null, lastDraw: -1, sel: null, drawing: false, showPlaying: true, hold: null };
+    const P = { it, i, el, v, cur: 0, inF: null, outF: null, ready: false, markers: [], hoverCmt: null, lastDraw: -1, sel: null, editing: null, drawing: false, showPlaying: true, hold: null };
     VPL.set(it, P);
     if (!activeVideo) activeVideo = P;
     el.addEventListener('pointerdown', () => { activeVideo = P; document.querySelectorAll('.vblock.active').forEach(x => x.classList.remove('active')); el.classList.add('active'); }, true);
@@ -216,7 +216,7 @@
     };
 
     // -- clip list
-    const clipsEl = el.querySelector('.vclips');
+    const clipsEl = el.querySelector('.vclips-in');
     P.paintClips = () => {
       clipsEl.innerHTML = '';
       it.clips.forEach((c, k) => {
@@ -273,7 +273,7 @@
     // drawing: strokes go to the selected comment when it is at this frame, else to the frame comment at this frame,
     // else a new frame comment (or range comment when In/Out are set) is created first
     const bar = el.querySelector('.vmk-bar'), mkBtn = el.querySelector('.mk-btn');
-    bar.innerHTML = mkBarHtml('Strokes are saved to the comment at this frame · D or Done to stop');
+    bar.innerHTML = mkBarHtml('Strokes are saved to the comment at this frame · D or Stop drawing to stop');
     const targetAt = () => (P.sel && atFrame(P.cur).includes(P.sel)) ? P.sel : (it.comments.find(c => c.type === 'frame' && c.f === P.cur) || null);
     let creating = null;
     const ensureTarget = () => {
@@ -285,12 +285,13 @@
       const t0 = targetAt(); if (t0 !== redoFor) { redo = []; redoFor = t0; }
       mkBarSync(bar, t0 ? t0.marks.length : 0, redo.length);
       mkBtn.classList.toggle('on', P.drawing);
-      mkBtn.innerHTML = P.drawing ? `${ICON.pencil}<span class="t">Done</span>` : `${ICON.pencil}<span class="t">Draw</span>`;
+      mkBtn.innerHTML = P.drawing ? `${ICON.pencil}<span class="t">Stop drawing</span>` : `${ICON.pencil}<span class="t">Draw</span>`;
     };
     P.setDrawing = on => {
       on = !!on; if (on === P.drawing) return;
       if (on && !v.paused && !v.ended) v.pause();
       P.drawing = on; stage.classList.toggle('drawing', on); bar.classList.toggle('show', on); P.syncBar();
+      rows.forEach(d => d._refresh());
     };
     const changed = c => { autosave(); const e = entryOf(c); if (e) { e.el._paint(); e.el._refresh(); } P.paintMarkup(); P.syncBar(); };
     bar.addEventListener('click', e => {
@@ -344,17 +345,22 @@
     mkcv.addEventListener('pointercancel', endStroke);
     mkcv.addEventListener('dragstart', e => e.preventDefault());
 
-    // -- comment panel: one row per comment, the selected one expands for editing
+    // -- comment panel: one row per comment. Click a row: it is selected and shows its note read-only (caption, notes,
+    //    status) with an Edit button; Edit opens the form (caption, notes, Approve/Disapprove, Draw, Delete) with Done.
+    //    One comment is in edit mode at a time; a new comment opens in edit mode.
     const plist = el.querySelector('.vp-list'), rows = new Map(); // comment -> row element
     const panelSort = () => [...it.comments].sort((a, b) => {
       const ka = a.type === 'video' ? -1 : a.f, kb = b.type === 'video' ? -1 : b.f; if (ka !== kb) return ka - kb;
       const o = x => x.type === 'clip' ? 0 : x.type === 'range' ? 1 : 2; return o(a) - o(b);
     });
+    const goTo = c => { if (c.type === 'frame' || c.type === 'range') P.seek(c.f); else if (c.type === 'clip') P.seek(clipRange(it, c.clip)[0]); };
     const rowFor = c => {
       const d = document.createElement('div'); d.className = 'vp-c';
       d.innerHTML = `<div class="vp-row"><span class="dot"></span><span class="vp-tc"></span><span class="vp-kind"></span><span class="vp-mk" title="Markup strokes">${ICON.pencil}<span></span></span></div><div class="vp-line"></div>
+        <div class="vp-view"><div class="vp-vcap"></div><div class="vp-vnotes"></div><div class="vp-vst"></div>
+          <div class="vp-vbtns"><button type="button" class="vp-ed primary" title="Edit this comment">Edit</button><button type="button" class="vp-go">Go to frame</button></div></div>
         <div class="vp-edit"><input class="vp-cap" placeholder="Caption"><textarea class="vp-notes" placeholder="Notes"></textarea>
-          <div class="vp-btns"><span class="rv"><button type="button" class="ap" title="Approve">Approve</button><button type="button" class="dp" title="Disapprove (greys it out)">Disapprove</button></span><button type="button" class="vp-go">Go to frame</button><button type="button" class="vp-del" title="Delete this comment">Delete</button></div>
+          <div class="vp-btns"><span class="rv"><button type="button" class="ap" title="Approve">Approve</button><button type="button" class="dp" title="Disapprove (greys it out)">Disapprove</button></span><button type="button" class="vp-draw" title="Draw over the video on this frame (D)">Draw</button><button type="button" class="vp-del" title="Delete this comment">Delete</button><button type="button" class="vp-done primary" title="Close the editor (Esc)">Done</button></div>
           <div class="vp-hint"></div></div>`;
       const cap = d.querySelector('.vp-cap'), notes = d.querySelector('.vp-notes');
       d._refresh = () => {
@@ -364,25 +370,39 @@
         d.querySelector('.vp-line').textContent = line || 'No notes yet'; d.querySelector('.vp-line').classList.toggle('empty', !line);
         d.querySelector('.vp-mk').classList.toggle('show', c.marks.length > 0); d.querySelector('.vp-mk span').textContent = c.marks.length;
         d.classList.toggle('st-approved', c.status === 'approved'); d.classList.toggle('st-rejected', c.status === 'rejected');
+        // read-only view
+        const vc = d.querySelector('.vp-vcap'), vn = d.querySelector('.vp-vnotes');
+        vc.textContent = (c.title || '').trim() || 'No caption'; vc.classList.toggle('empty', !(c.title || '').trim());
+        vn.textContent = (c.notes || '').trim() || 'No notes'; vn.classList.toggle('empty', !(c.notes || '').trim());
+        d.querySelector('.vp-vst').textContent = c.status === 'approved' ? 'Approved' : c.status === 'rejected' ? 'Disapproved' : 'No status';
+        d.querySelector('.vp-go').hidden = c.type === 'video';
+        d.querySelector('.vp-go').textContent = c.type === 'clip' ? 'Go to clip' : c.type === 'range' ? 'Go to In frame' : 'Go to frame';
+        // editor
         d.querySelector('.ap').classList.toggle('on', c.status === 'approved'); d.querySelector('.dp').classList.toggle('on', c.status === 'rejected');
         if (document.activeElement !== cap) cap.value = c.title || '';
         if (document.activeElement !== notes) notes.value = c.notes || '';
-        d.querySelector('.vp-go').hidden = c.type === 'video';
-        d.querySelector('.vp-go').textContent = c.type === 'clip' ? 'Go to clip' : c.type === 'range' ? 'Go to In frame' : 'Go to frame';
-        d.querySelector('.vp-hint').textContent = c.type === 'frame' || c.type === 'range' ? `Draw (D) on this ${c.type === 'range' ? 'range' : 'frame'} to add markup · ${c.marks.length ? `${c.marks.length} stroke${c.marks.length > 1 ? 's' : ''}` : 'no markup yet'}` : '';
+        const drawable = c.type === 'frame' || c.type === 'range';
+        d.querySelector('.vp-draw').hidden = !drawable;
+        d.querySelector('.vp-draw').classList.toggle('on', drawable && P.drawing && P.editing === c);
+        d.querySelector('.vp-hint').textContent = drawable ? `Draw (D) on this ${c.type === 'range' ? 'range' : 'frame'} to add markup · ${c.marks.length ? `${c.marks.length} stroke${c.marks.length > 1 ? 's' : ''}` : 'no markup yet'} · Done or Esc closes the editor` : 'Done or Esc closes the editor';
       };
       d.addEventListener('click', ev => {
-        if (ev.target.closest('.vp-edit')) return;
-        if (c.type === 'frame' || c.type === 'range') P.seek(c.f); else if (c.type === 'clip') P.seek(clipRange(it, c.clip)[0]);
+        if (ev.target.closest('.vp-edit') || ev.target.closest('button')) return;
+        goTo(c);
         P.select(c, false);
       });
+      d.querySelector('.vp-ed').addEventListener('click', () => { goTo(c); P.edit(c, true); });
+      d.querySelector('.vp-go').addEventListener('click', () => goTo(c));
+      d.querySelector('.vp-done').addEventListener('click', () => P.doneEdit());
       const card = () => entryOf(c);
       cap.addEventListener('input', () => { c.title = cap.value; const e = card(); if (e) e.el._refresh(); d._refresh(); autosave(); });
       notes.addEventListener('input', () => { c.notes = notes.value; const e = card(); if (e) e.el._refresh(); d._refresh(); autosave(); });
+      // Esc inside a field: leave the field and close the editor
+      [cap, notes].forEach(f => f.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); f.blur(); P.doneEdit(); } }));
       d.querySelector('.ap').addEventListener('click', () => { c.status = c.status === 'approved' ? '' : 'approved'; const e = card(); if (e) e.el._apply(); else d._refresh(); autosave(); });
       d.querySelector('.dp').addEventListener('click', () => { c.status = c.status === 'rejected' ? '' : 'rejected'; const e = card(); if (e) e.el._apply(); else d._refresh(); autosave(); });
-      d.querySelector('.vp-go').addEventListener('click', () => { if (c.type === 'clip') P.seek(clipRange(it, c.clip)[0]); else P.seek(c.f); });
-      d.querySelector('.vp-del').addEventListener('click', () => { if (confirm('Delete this comment?')) { if (P.sel === c) P.sel = null; deleteComment(it, c); } });
+      d.querySelector('.vp-draw').addEventListener('click', () => { if (!P.drawing) { if (!(c.type === 'range' && P.cur >= c.f && P.cur <= c.f2)) goTo(c); P.setDrawing(true); } else P.setDrawing(false); });
+      d.querySelector('.vp-del').addEventListener('click', () => { if (confirm('Delete this comment?')) { if (P.sel === c) P.sel = null; if (P.editing === c) P.editing = null; deleteComment(it, c); } });
       d._refresh();
       return d;
     };
@@ -392,16 +412,33 @@
       if (!list.length) { const em = document.createElement('div'); em.className = 'vp-empty'; em.textContent = 'No comments yet. Pause on a frame and click Frame comment (C), or click Draw (D) and doodle over the video.'; plist.appendChild(em); }
       list.forEach(c => { const d = rowFor(c); rows.set(c, d); plist.appendChild(d); });
       if (P.sel && !rows.has(P.sel)) P.sel = null;
+      if (P.editing && !rows.has(P.editing)) P.editing = null;
       P.syncSel(); P.syncAt(); P.syncBar();
     };
     P.syncRows = () => { rows.forEach(d => d._refresh()); P.syncBar(); };
-    P.syncSel = () => { rows.forEach((d, c) => d.classList.toggle('sel', c === P.sel)); };
+    P.syncSel = () => { rows.forEach((d, c) => { d.classList.toggle('sel', c === P.sel); d.classList.toggle('edit', c === P.editing); }); };
     P.syncAt = () => { const a = atFrame(P.cur); rows.forEach((d, c) => d.classList.toggle('at', a.includes(c))); };
+    // select: read-only view (closes any open editor); edit: the form; doneEdit: back to the read-only view
     P.select = (c, focus) => {
-      P.sel = c || null; P.syncSel(); P.syncBar();
+      P.sel = c || null; if (P.editing !== P.sel) P.editing = null;
+      P.syncSel(); P.syncBar();
       const d = c ? rows.get(c) : null; if (!d) return;
       d.scrollIntoView({ block: 'nearest' });
+      if (focus) d.querySelector('.vp-ed').focus({ preventScroll: true });
+    };
+    P.edit = (c, focus) => {
+      if (!c || !rows.has(c)) return;
+      P.sel = c; P.editing = c; P.syncSel(); P.syncBar(); rows.forEach(d => d._refresh());
+      const d = rows.get(c); d.scrollIntoView({ block: 'nearest' });
       if (focus) d.querySelector('.vp-cap').focus({ preventScroll: true });
+    };
+    P.doneEdit = () => {
+      if (!P.editing) return false;
+      const d = rows.get(P.editing); P.editing = null;
+      if (P.drawing) P.setDrawing(false);
+      P.syncSel(); P.syncBar(); rows.forEach(x => x._refresh());
+      if (d) { if (d.contains(document.activeElement)) document.activeElement.blur(); d.scrollIntoView({ block: 'nearest' }); }
+      return true;
     };
 
     P.paintClips(); P.paintCount(); paintPlayhead(); paintOverlay(); P.syncBar();
@@ -467,7 +504,7 @@
     return { src: c.toDataURL('image/jpeg', 0.82), w, h };
   }
   const imgDims = src => new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth || 320, h: im.naturalHeight || 180 }); im.onerror = () => res({ w: 320, h: 180 }); im.src = src; });
-  // Adds a comment at the current frame (or In–Out range / clip / whole video), selects it in the panel and, unless
+  // Adds a comment at the current frame (or In–Out range / clip / whole video), opens it in the panel editor and, unless
   // it was created by drawing (fromDraw), focuses its caption. Returns the comment, or null if nothing was added.
   let addingCmt = false;
   async function addComment(P, type, fromDraw) {
@@ -486,7 +523,7 @@
       else { c.f = 0; c.clip = 0; const src = it.poster; Object.assign(c, { src }, await imgDims(src)); }
       it.comments.push(c);
       renderComments(P); reindex(); autosave();
-      P.select(c, !fromDraw);
+      P.edit(c, !fromDraw); // a new comment opens in edit mode
       status('Comment added', true);
       return c;
     } catch (e) { console.error(e); status('Could not add the comment: ' + e.message); return null; }
@@ -512,7 +549,7 @@
     else if (k === 'i' || k === 'I') P.setIn(); else if (k === 'o' || k === 'O') P.setOut();
     else if (k === 'c' || k === 'C') addComment(P, 'frame');
     else if (k === 'd' || k === 'D') P.setDrawing(!P.drawing);
-    else if (k === 'Escape') { if (P.drawing) P.setDrawing(false); else if (P.inF === null && P.outF === null) done = false; else P.clearIO(); }
+    else if (k === 'Escape') { if (P.editing) P.doneEdit(); else if (P.drawing) P.setDrawing(false); else if (P.inF === null && P.outF === null) done = false; else P.clearIO(); }
     else done = false;
     if (done) e.preventDefault();
   });
@@ -556,60 +593,62 @@
       }
       return y;
     };
-    // 1. general notes (whole video + clips) on a text page
-    const gen = cmts.filter(c => c.type === 'video' || c.type === 'clip');
-    if (gen.length) {
+    // 1. contact sheet: every comment of the video in one continuous run, in frame order (video notes first, each clip's
+    //    note at the start of its clip), flowing to the next page only when a row no longer fits. Each cell: clip label,
+    //    TC/frame or range, the still with its markup and a status border, the note text.
+    const cols = W > H ? 4 : 3, gap = 12, cw = (CW - gap * (cols - 1)) / cols, th = cw * it.h / it.w, NL = 9.5, MAXL = 10;
+    const cellOf = c => {
+      const still = (c.type === 'video' || c.type === 'clip') && c.w && c.h ? { h: cw * c.h / c.w } : { h: th };
+      const label = c.type === 'video' ? 'Whole video' : clipName(it, c.clip);
+      const when = c.type === 'frame' ? `${tcOf(it, c.f)} · f ${c.f}` : c.type === 'range' ? `${tcOf(it, c.f)} – ${tcOf(it, c.f2)}` : c.type === 'clip' ? `Clip note · ${tcOf(it, clipRange(it, c.clip)[0])} – ${tcOf(it, clipRange(it, c.clip)[1])}` : 'Video note';
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+      const capL = (c.title || '').trim() ? doc.splitTextToSize(c.title.trim(), cw) : [];
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+      let noteL = (c.notes || '').trim() ? doc.splitTextToSize(c.notes.replace(/\r/g, ''), cw) : [];
+      const room = Math.max(1, MAXL - capL.length);
+      if (noteL.length > room) { noteL = noteL.slice(0, room); noteL[room - 1] = noteL[room - 1].replace(/\s*\S*$/, '') + ' …'; }
+      const hgt = 11 + 11 + still.h + 6 + capL.length * NL + noteL.length * NL + (capL.length + noteL.length ? 4 : 0);
+      return { c, label, when, capL, noteL, ih: still.h, h: hgt };
+    };
+    const drawCell = (cell, x, y) => {
+      const { c } = cell, grey = c.status === 'rejected';
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(doc.splitTextToSize(cell.label, cw)[0], x, y + 8);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(grey ? 130 : 30); doc.text(doc.splitTextToSize(cell.when, cw)[0], x, y + 19);
+      const iy = y + 24;
+      doc.addImage(composite(c, grey), 'JPEG', x, iy, cw, cell.ih, undefined, 'FAST');
+      if (c.status === 'approved') doc.setDrawColor(31, 157, 85); else if (grey) doc.setDrawColor(214, 69, 69); else doc.setDrawColor(200);
+      doc.setLineWidth(c.status ? 2 : 0.5); doc.rect(x, iy, cw, cell.ih); doc.setLineWidth(0.2);
+      let ty = iy + cell.ih + 6 + 8;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(grey ? 130 : 30);
+      cell.capL.forEach(l => { doc.text(l, x, ty); ty += NL; });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(grey ? 140 : 60);
+      cell.noteL.forEach(l => { doc.text(l, x, ty); ty += NL; });
+    };
+    if (cmts.length) {
       newPage();
-      let y = head(`${vlabel} · general notes`, `${it.name} · ${it.frames} frames · ${(+it.fps).toFixed(2)} fps · ${it.clips.length} clip${it.clips.length > 1 ? 's' : ''}`, null);
-      y += 6;
-      gen.forEach(c => {
-        const lab2 = c.type === 'video' ? 'Whole video' : `${clipName(it, c.clip)} · ${tcOf(it, clipRange(it, c.clip)[0])} – ${tcOf(it, clipRange(it, c.clip)[1])}`;
-        const lines = (c.notes || '').trim() ? doc.splitTextToSize(c.notes.replace(/\r/g, ''), CW) : ['(no notes)'];
-        if (y + 40 > H - M - footer) { foot(); doc.addPage(); y = M + 10; }
-        doc.setDrawColor(227); doc.line(M, y, W - M, y); y += 14;
-        badge(c, y - 4);
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(c.status === 'rejected' ? 130 : 30); doc.text(lab2 + ((c.title || '').trim() ? ` — ${c.title.trim()}` : ''), M, y + 6); y += 22;
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(c.status === 'rejected' ? 130 : 30);
-        for (const line of lines) { if (y > H - M - footer) { foot(); doc.addPage(); y = M + 10; } doc.text(line, M, y); y += LH; }
-        y += 8;
-      });
+      const sub = `${it.name} · ${it.frames} frames · ${(+it.fps).toFixed(2)} fps · ${it.clips.length} clip${it.clips.length > 1 ? 's' : ''} · ${cmts.length} comment${cmts.length > 1 ? 's' : ''}`;
+      let y = head(`${vlabel} · all comments`, sub, null) + 6;
+      const cells = cmts.map(cellOf);
+      for (let n = 0; n < cells.length; n += cols) {
+        const row = cells.slice(n, n + cols), rh = Math.max(...row.map(x => x.h));
+        if (n > 0 && y + rh > H - M - footer) { foot(); doc.addPage(); y = head(`${vlabel} · all comments (continued)`, sub, null) + 6; }
+        row.forEach((cell, k) => drawCell(cell, M + k * (cw + gap), y));
+        y += rh + gap;
+      }
       foot();
     }
-    // 2. per clip with frame/range comments: a contact sheet
-    const fr = cmts.filter(c => c.type === 'frame' || c.type === 'range');
-    const clipsWith = [...new Set(fr.map(c => c.clip))].sort((a, b) => a - b);
-    clipsWith.forEach(k => {
-      const list = fr.filter(c => c.clip === k), cols = W > H ? 4 : 3, gap = 12, cw = (CW - gap * (cols - 1)) / cols, th = cw * it.h / it.w, cellH = th + 30;
-      const [a, b] = clipRange(it, k);
-      newPage();
-      let y = head(`${vlabel} · ${clipName(it, k)} · contact sheet`, `${it.name} · ${tcOf(it, a)} – ${tcOf(it, b)} · ${list.length} comment${list.length > 1 ? 's' : ''}`, null) + 6;
-      list.forEach((c, n) => {
-        const col = n % cols;
-        if (col === 0 && n > 0) y += cellH + gap;
-        if (y + cellH > H - M - footer) { foot(); doc.addPage(); y = head(`${vlabel} · ${clipName(it, k)} · contact sheet (continued)`, it.name, null) + 6; }
-        const x = M + col * (cw + gap);
-        doc.addImage(composite(c, c.status === 'rejected'), 'JPEG', x, y, cw, th, undefined, 'FAST');
-        if (c.status === 'approved') doc.setDrawColor(31, 157, 85); else if (c.status === 'rejected') doc.setDrawColor(214, 69, 69); else doc.setDrawColor(200);
-        doc.setLineWidth(c.status ? 2 : 0.5); doc.rect(x, y, cw, th); doc.setLineWidth(0.2);
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(30);
-        doc.text(c.type === 'range' ? `${tcOf(it, c.f)} – ${tcOf(it, c.f2)}` : `${tcOf(it, c.f)} · f ${c.f}`, x, y + th + 11);
-        doc.setFont('helvetica', 'normal'); doc.setTextColor(110);
-        const t1 = ((c.title || '').trim() || (c.notes || '').trim().split('\n')[0] || '');
-        if (t1) doc.text(doc.splitTextToSize(t1, cw)[0], x, y + th + 22);
-      });
-      foot();
-    });
-    // 3. one page per frame/range comment
-    fr.forEach(c => {
+    // 2. one page per comment: the still large, the full notes
+    cmts.forEach(c => {
       newPage();
       const heading = (c.title || '').trim() || cmtLabel(c);
-      const sub = c.type === 'range' ? `${it.name} · ${clipName(it, c.clip)} · ${tcOf(it, c.f)} – ${tcOf(it, c.f2)} · frames ${c.f}–${c.f2}` : `${it.name} · ${clipName(it, c.clip)} · ${tcOf(it, c.f)} · frame ${c.f}`;
-      let y = head(heading, sub, c);
+      const sub2 = c.type === 'range' ? `${it.name} · ${clipName(it, c.clip)} · ${tcOf(it, c.f)} – ${tcOf(it, c.f2)} · frames ${c.f}–${c.f2}` : c.type === 'frame' ? `${it.name} · ${clipName(it, c.clip)} · ${tcOf(it, c.f)} · frame ${c.f}` : c.type === 'clip' ? `${it.name} · ${clipName(it, c.clip)} · ${tcOf(it, clipRange(it, c.clip)[0])} – ${tcOf(it, clipRange(it, c.clip)[1])} · clip note` : `${it.name} · video note`;
+      let y = head(heading, sub2, c);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
       const lines = (c.notes || '').trim() ? doc.splitTextToSize(c.notes.replace(/\r/g, ''), CW) : [];
       const notesNeed = lines.length ? Math.min(lines.length * LH + 30, (H - y - M - footer) * 0.45) : 0;
       const maxH = H - y - M - footer - notesNeed;
-      const s = Math.min(CW / c.w, maxH / c.h), iw = c.w * s, ih = c.h * s, x = M + (CW - iw) / 2;
+      const cwid = c.w || 16, chgt = c.h || 9;
+      const s = Math.min(CW / cwid, maxH / chgt), iw = cwid * s, ih = chgt * s, x = M + (CW - iw) / 2;
       doc.addImage(composite(c, c.status === 'rejected'), 'JPEG', x, y, iw, ih, undefined, 'FAST');
       doc.setDrawColor(220); doc.rect(x, y, iw, ih);
       y += ih + 18;
