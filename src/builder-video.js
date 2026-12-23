@@ -184,19 +184,44 @@
   vPrev.addEventListener('seeked', () => { vm.mt = null; vOverlay(); });
   vPrev.addEventListener('play', () => { $('vPlay').textContent = '❚❚ Pause'; });
   vPrev.addEventListener('pause', () => { $('vPlay').textContent = '▶ Play'; vm.mt = null; vOverlay(); });
-  const vStep = async d => { const fps = vmFps() || vm.it.fps; vPrev.pause(); const f = Math.max(0, Math.min(Math.round(vm.it.duration * fps) - 1, curFrame() + d)); vm.mt = null; vPrev.currentTime = timeOfFrame(f, fps); };
+  const lastFrame = () => Math.max(0, Math.round(vm.it.duration * (vmFps() || vm.it.fps)) - 1);
+  const vGoFrame = f => { const fps = vmFps() || vm.it.fps; vPrev.pause(); vm.mt = null; vPrev.currentTime = timeOfFrame(Math.max(0, Math.min(lastFrame(), f)), fps); };
+  const vStep = d => { if (vm.it) vGoFrame(curFrame() + d); };
+  const cutFrames = () => { const fps = vmFps() || vm.it.fps; return vm.it.clips.map(c => frameOf(c.t, fps)); };
+  // previous / next cut (frame 0 counts as the first one)
+  const vCutJump = dir => {
+    if (!vm.it) return; const f = curFrame(), cuts = cutFrames();
+    const target = dir < 0 ? [...cuts].reverse().find(c => c < f) : cuts.find(c => c > f);
+    if (target != null) vGoFrame(target); else if (dir < 0) vGoFrame(0);
+  };
   $('vPlay').addEventListener('click', () => { if (vPrev.paused) vPrev.play().catch(() => {}); else vPrev.pause(); });
   $('vStepB').addEventListener('click', () => vStep(-1));
   $('vStepF').addEventListener('click', () => vStep(1));
-  // scrub: pointer down/move seeks (no drag-and-drop involved)
-  const vScrub = $('vScrub'); let scrubbing = false;
-  const scrubAt = e => { const r = vScrub.getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); vPrev.pause(); vm.mt = null; vPrev.currentTime = x * (vPrev.duration || 0); };
-  vScrub.addEventListener('pointerdown', e => { scrubbing = true; vScrub.setPointerCapture(e.pointerId); scrubAt(e); });
-  vScrub.addEventListener('pointermove', e => { if (scrubbing) scrubAt(e); });
-  ['pointerup', 'pointercancel'].forEach(ev => vScrub.addEventListener(ev, () => { scrubbing = false; }));
+  $('vSecB').addEventListener('click', () => vStep(-Math.round(vmFps() || vm.it.fps)));
+  $('vSecF').addEventListener('click', () => vStep(Math.round(vmFps() || vm.it.fps)));
+  $('vCutB').addEventListener('click', () => vCutJump(-1));
+  $('vCutF').addEventListener('click', () => vCutJump(1));
+  // scrub bar: pointer down/move seeks live, release snaps to the exact frame (pointer events only, no drag-and-drop)
+  const vScrub = $('vScrub'), vHover = $('vHover'); let scrubbing = false;
+  const scrubFrac = e => { const r = vScrub.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
+  const scrubAt = (e, snap) => {
+    const it = vm.it; if (!it) return; const fps = vmFps() || it.fps, x = scrubFrac(e);
+    vPrev.pause(); vm.mt = null;
+    const f = Math.min(lastFrame(), Math.floor(x * it.duration * fps));
+    vPrev.currentTime = snap ? timeOfFrame(f, fps) : Math.max(0, Math.min(it.duration - 0.001, x * it.duration));
+    showScrubHover(e);
+  };
+  const showScrubHover = e => {
+    const it = vm.it; if (!it) return; const fps = vmFps() || it.fps, x = scrubFrac(e), f = Math.min(lastFrame(), Math.floor(x * it.duration * fps)), tc0 = tcParse($('vTc').value, fps) || 0;
+    vHover.textContent = `${tcFmt(f + tc0, fps)} · frame ${f}`; vHover.style.left = (x * 100) + '%'; vHover.classList.add('show');
+  };
+  vScrub.addEventListener('pointerdown', e => { if (e.target.closest('.cut')) return; scrubbing = true; vScrub.setPointerCapture(e.pointerId); scrubAt(e, false); });
+  vScrub.addEventListener('pointermove', e => { if (scrubbing) scrubAt(e, false); else showScrubHover(e); });
+  ['pointerup', 'pointercancel'].forEach(ev => vScrub.addEventListener(ev, e => { if (!scrubbing) return; scrubbing = false; if (ev === 'pointerup') scrubAt(e, true); }));
+  vScrub.addEventListener('pointerleave', () => { if (!scrubbing) vHover.classList.remove('show'); });
   function drawScrub() {
     const cv = $('vScrubCv'), it = vm.it; if (!it) return;
-    const W = vScrub.clientWidth || 600, H = vScrub.clientHeight || 38; cv.width = W * (devicePixelRatio || 1); cv.height = H * (devicePixelRatio || 1);
+    const W = vScrub.clientWidth || 600, H = vScrub.clientHeight || 58; cv.width = W * (devicePixelRatio || 1); cv.height = H * (devicePixelRatio || 1);
     const ctx = cv.getContext('2d'); ctx.scale(devicePixelRatio || 1, devicePixelRatio || 1);
     ctx.fillStyle = '#e8ebf0'; ctx.fillRect(0, 0, W, H);
     const s = it.strip; if (!s) return;
@@ -204,8 +229,19 @@
     if (!img.complete) return;
     const tw = Math.round(H * s.tw / s.th), count = Math.ceil(W / tw);
     for (let i = 0; i < count; i++) { const k = Math.min(s.n - 1, Math.floor(i / count * s.n)); ctx.drawImage(img, (k % s.cols) * s.tw, Math.floor(k / s.cols) * s.th, s.tw, s.th, i * tw, 0, tw, H); }
+    drawCutLines();
+  }
+  // white cut lines on the scrub bar; clicking one jumps to that cut
+  function drawCutLines() {
+    const it = vm.it; if (!it) return; const fps = vmFps() || it.fps;
     vScrub.querySelectorAll('.cut').forEach(x => x.remove());
-    it.clips.slice(1).forEach(c => { const d = document.createElement('div'); d.className = 'cut'; d.style.left = (c.t / it.duration * 100) + '%'; vScrub.appendChild(d); });
+    it.clips.forEach((c, i) => {
+      if (!i) return;
+      const d = document.createElement('div'); d.className = 'cut'; d.style.left = (c.t / it.duration * 100) + '%'; d.title = `Cut: clip ${i + 1} starts here (click to jump)`;
+      const s = document.createElement('span'); s.textContent = c.name.trim() || `Clip ${i + 1}`; d.appendChild(s);
+      d.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); vGoFrame(frameOf(c.t, fps)); });
+      vScrub.appendChild(d);
+    });
   }
   window.addEventListener('resize', () => { if (vidModal.classList.contains('open')) drawScrub(); });
   function renderClips() {
@@ -216,7 +252,7 @@
       const el = document.createElement('div'); el.className = 'clip';
       el.innerHTML = `<img alt="" draggable="false"><div class="ci"><input placeholder="Clip ${i + 1}" spellcheck="false"><span></span></div><button data-a="go" title="Go to the first frame">Go</button>${i ? '<button data-a="rm" class="del" title="Remove this cut (joins with the previous clip)">✕</button>' : ''}`;
       if (c.thumb) el.querySelector('img').src = c.thumb;
-      const inp = el.querySelector('input'); inp.value = c.name; inp.addEventListener('input', () => { c.name = inp.value; syncDirty(); });
+      const inp = el.querySelector('input'); inp.value = c.name; inp.addEventListener('input', () => { c.name = inp.value; syncDirty(); drawCutLines(); });
       el.querySelector('span').textContent = `${tcFmt(fIn + tc0, fps)} – ${tcFmt(fOut + tc0, fps)} · ${fOut - fIn + 1} frames`;
       el.querySelector('[data-a=go]').addEventListener('click', () => { vPrev.pause(); vm.mt = null; vPrev.currentTime = timeOfFrame(fIn, fps); });
       const rm = el.querySelector('[data-a=rm]'); if (rm) rm.addEventListener('click', async () => { await setCuts(it, it.clips.filter(x => x !== c).map(x => x.t)); renderClips(); drawScrub(); syncDirty(); });
@@ -256,9 +292,10 @@
   }
   $('vFps').addEventListener('change', fpsChanged); $('vFpsCustom').addEventListener('input', fpsChanged);
   $('vTc').addEventListener('input', () => { const ok = tcParse($('vTc').value, vmFps() || vm.it.fps) !== null; $('vTcWarn').hidden = ok; $('vidOk').disabled = !ok || vm.scanning; if (ok) { renderClips(); } });
-  const storeNote = () => { const it = vm.it; const big = it.file.size > EMBED_MAX;
-    $('vStoreNote').textContent = big ? `${fmtMB(it.file.size)} is over the 300 MB limit for embedding, so the review file will reference ${it.name} instead. Keep the video next to the HTML file.` :
-      ($('vSidecar').checked ? `The review file will reference ${it.name}. Keep the video next to the HTML file.` : `${fmtMB(it.file.size)} on disk, about ${fmtMB(it.file.size * 1.34)} inside the review file.`); };
+  const storeNote = () => { const it = vm.it; const big = it.file.size > EMBED_MAX, side = big || $('vSidecar').checked;
+    const where = it.compressed ? `the compressed file ${it.name}: download it with the button under Size and put it next to the HTML file.` : `${it.name}. Keep the video next to the HTML file.`;
+    $('vStoreNote').textContent = big ? `${fmtMB(it.file.size)} is over the 300 MB limit for embedding${it.compressed ? '' : ' (Downres / compress under Size can bring it under)'}, so the review file will reference ${where}` :
+      (side ? `The review file will reference ${where}` : `${fmtMB(it.file.size)} on disk, about ${fmtMB(it.file.size * 1.34)} inside the review file.`); };
   [$('vEmbed'), $('vSidecar')].forEach(r => r.addEventListener('change', storeNote));
 
   function openVid(it, fromQueue) {
@@ -269,14 +306,15 @@
     $('vFpsEst').textContent = it.fpsUnknown ? 'Could not estimate (no frame timing in this browser): check the source.' : `Estimated ${it.fpsEst}${it.fpsSnapped ? '' : ' (not a standard rate)'} fps`;
     $('vTc').value = tcFmt(it.tcStart || 0, it.fps); $('vTcWarn').hidden = true; $('vFpsWarn').hidden = true;
     const big = it.file.size > EMBED_MAX; $('vEmbed').disabled = big; if (big) it.store = 'sidecar';
-    $('vEmbed').checked = it.store === 'embed'; $('vSidecar').checked = it.store !== 'embed'; storeNote();
+    $('vEmbed').checked = it.store === 'embed'; $('vSidecar').checked = it.store !== 'embed'; vCmpSection(it); storeNote();
     $('vDetect').checked = it.detect !== false;
     $('vInfo').textContent = hasRVFC ? '' : 'This browser cannot report exact frame times; frame numbers may be off by one during playback.';
     $('vFoot').textContent = it.confirmed ? '' : 'Confirm the frame rate before generating the review file.';
     $('vidOk').disabled = false;
-    vPrev.src = it.url; vPrev.currentTime = 0;
+    vPrev.src = it.url; vPrev.currentTime = 0; vPrev.style.aspectRatio = `${it.w} / ${it.h}`; vHover.classList.remove('show');
     vidModal.classList.add('open');
     renderClips(); drawScrub(); vOverlay();
+    requestAnimationFrame(drawScrub);
     if (!it.scanned) runScan();
   }
   function closeVid() { vPrev.pause(); vidModal.classList.remove('open'); vm.it = null; }
@@ -299,12 +337,17 @@
     if (k === ' ') { e.preventDefault(); $('vPlay').click(); }
     else if (k === 'ArrowLeft' || k === ',') { e.preventDefault(); vStep(e.shiftKey ? -Math.round(vm.it.fps) : -1); }
     else if (k === 'ArrowRight' || k === '.') { e.preventDefault(); vStep(e.shiftKey ? Math.round(vm.it.fps) : 1); }
+    else if (k === 'ArrowUp') { e.preventDefault(); vCutJump(-1); }
+    else if (k === 'ArrowDown') { e.preventDefault(); vCutJump(1); }
   }, true);
 
   // ---- adding videos ----
+  // Offers Downres / compress first (the probe, fps estimate, cuts and embedding then all use the compressed file).
   async function loadVideo(file) {
+    const c = await offerCompress(file, file.name);
+    const orig = c ? { file, name: file.name } : null; if (c) file = c.file;
     const p = await probeVideo(file);
-    return { kind: 'video', uid: ++uidSeq, name: file.name, file, url: p.url, w: p.w, h: p.h, duration: p.duration, poster: p.poster, thumb: p.thumb,
+    return { kind: 'video', uid: ++uidSeq, name: file.name, file, orig, compressed: c ? c.info : null, url: p.url, w: p.w, h: p.h, duration: p.duration, poster: p.poster, thumb: p.thumb,
       fps: p.fpsEst, fpsEst: p.fpsEst, fpsSnapped: p.fpsSnapped, fpsUnknown: !hasRVFC, tcStart: 0, store: file.size > EMBED_MAX ? 'sidecar' : 'embed',
       detect: true, clips: [{ t: 0, name: '', thumb: null }], strip: null, scanned: false, confirmed: false };
   }

@@ -27,8 +27,8 @@
     edCap.value = it.title || ''; edNotes.value = it.notes || '';
     edStatus();
     if (e.cmt) showInVideo(e, false);
-    ed.querySelector('.ed-prev').disabled = k === 0;
-    ed.querySelector('.ed-next').disabled = k === R.length - 1;
+    ed.querySelector('.ed-prev').disabled = photoIdx(k, -1) < 0;
+    ed.querySelector('.ed-next').disabled = photoIdx(k, 1) < 0;
     const was = edOpen();
     ed.classList.add('open'); document.body.style.overflow = 'hidden';
     fitEd();
@@ -40,7 +40,9 @@
     edIdx = -1;
     if (k >= 0 && R[k]) R[k].el.scrollIntoView({ block: 'nearest' }); // land on the card you were editing
   }
-  const edStep = d => { if (edIdx + d >= 0 && edIdx + d < R.length) openEd(edIdx + d); };
+  // ←/→ step through photos only; video comments are edited in the player
+  const photoIdx = (from, d) => { for (let k = from + d; k >= 0 && k < R.length; k += d) if (!R[k].cmt) return k; return -1; };
+  const edStep = d => { const k = photoIdx(edIdx, d); if (k >= 0) openEd(k); };
   edVid.querySelector('.ed-show').addEventListener('click', () => { const e = edEntry(); if (!e || !e.cmt) return; closeEd(); showInVideo(e, true); });
   edVid.querySelector('.ed-del').addEventListener('click', () => { const e = edEntry(); if (!e || !e.cmt) return; if (!confirm('Delete this comment?')) return; closeEd(); deleteComment(e.video, e.cmt); });
   ed.addEventListener('click', e => { if (e.target === ed) closeEd(); }); // click the dark backdrop to close
@@ -82,7 +84,7 @@
     if (typing) return; // arrows move the caret while typing
     if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); edStep(1); }
     else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); edStep(-1); }
-    else if (k === 'Home') { e.preventDefault(); openEd(0); }
-    else if (k === 'End') { e.preventDefault(); openEd(R.length - 1); }
+    else if (k === 'Home') { e.preventDefault(); const f = photoIdx(-1, 1); if (f >= 0) openEd(f); }
+    else if (k === 'End') { e.preventDefault(); const l = photoIdx(R.length, -1); if (l >= 0) openEd(l); }
   }, true);
   titleEl.addEventListener('input', () => { data.title = titleEl.value; document.title = data.title || 'Image Notes'; autosave(); });

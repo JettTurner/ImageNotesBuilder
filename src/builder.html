@@ -159,13 +159,24 @@
   #vFps{width:130px}
   .vm .warn{font-size:12px;border-radius:8px;padding:6px 10px;background:#fff4dc;color:#a86b00;border:1px solid #f1d58a}
   .vm .note{font-size:12px;color:var(--muted)}
-  .vplayer{position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:200px;max-height:48vh}
-  .vplayer video{max-width:100%;max-height:48vh;display:block}
+  /* the preview keeps the video's own aspect ratio: full column width, capped at 45vh, letterboxed (never cropped or stretched) */
+  .vplayer{position:relative;background:#000;border-radius:10px;overflow:hidden;flex:none;width:100%;max-height:45vh;display:flex;align-items:center;justify-content:center}
+  .vplayer video{display:block;width:100%;height:auto;max-height:45vh;object-fit:contain;background:#000}
   .vplayer .ov{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.7);color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
-  .vscrub{position:relative;height:38px;background:#e8ebf0;border-radius:8px;cursor:pointer;overflow:hidden;touch-action:none}
+  .vscrubwrap{position:relative;flex:none}
+  .vscrub{position:relative;height:58px;background:#e8ebf0;border-radius:8px;cursor:ew-resize;overflow:hidden;touch-action:none;user-select:none}
   .vscrub canvas{position:absolute;inset:0;width:100%;height:100%}
-  .vscrub .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);pointer-events:none}
-  .vscrub .cut{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+  .vscrub .ph{position:absolute;top:0;bottom:0;width:0;pointer-events:none;z-index:3}
+  .vscrub .ph::before{content:'';position:absolute;left:-1px;top:0;bottom:0;width:2px;background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+  .vscrub .ph::after{content:'';position:absolute;left:-6px;top:0;border:6px solid transparent;border-top:8px solid var(--accent);border-bottom:0}
+  .vscrub .cut{position:absolute;top:0;bottom:0;width:9px;margin-left:-4px;cursor:pointer;z-index:2}
+  .vscrub .cut::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+  .vscrub .cut:hover::after{width:3px;left:2.5px;background:#fff}
+  .vscrub .cut span{position:absolute;left:4px;top:2px;background:#fff;color:#111;font-size:10px;line-height:1;padding:2px 4px;border-radius:3px;white-space:nowrap;opacity:0;pointer-events:none}
+  .vscrub .cut:hover span{opacity:1}
+  .vhover{position:absolute;bottom:calc(100% + 6px);transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:3px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;display:none;z-index:4}
+  .vhover.show{display:block}
+  .vscrub-hint{font-size:11px;color:var(--muted);margin-top:4px}
   .vctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .vctl button{padding:5px 9px;font-size:13px}
   .vprog{display:none;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
@@ -183,6 +194,13 @@
   .clip button{padding:3px 7px;font-size:12px}
   .vm-foot{display:flex;align-items:center;gap:12px;padding:14px 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
   .vm-foot .spacer{flex:1}
+  /* ---- downres / compress dialog ---- */
+  #cmpModal{position:fixed;inset:0;background:rgba(10,12,18,.55);display:none;align-items:center;justify-content:center;z-index:46;padding:16px}
+  #cmpModal.open{display:flex}
+  .vm.cm{width:min(640px,100%)}
+  .cm-body{padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow:auto;font-size:13px;color:var(--muted)}
+  .cm-body .vm-row label.dis{opacity:.5}
+  .cm-est{font-size:14px;color:var(--ink);font-weight:600}
   @media (max-width:900px){.vm-body{flex-direction:column}.vm-left{border-right:0;border-bottom:1px solid var(--line)}.vm-right{width:auto}}
 </style>
 </head>
@@ -271,13 +289,21 @@
     <div class="vm-body">
       <div class="vm-left">
         <div class="vplayer"><video id="vPrev" muted playsinline preload="auto" draggable="false"></video><div class="ov" id="vOv">00:00:00:00 · frame 0</div></div>
-        <div class="vscrub" id="vScrub"><canvas id="vScrubCv"></canvas><div class="ph" id="vPh"></div></div>
+        <div class="vscrubwrap">
+          <div class="vscrub" id="vScrub" title="Click or drag to scrub. White lines are cuts: click one to jump to it."><canvas id="vScrubCv"></canvas><div class="ph" id="vPh"></div></div>
+          <div class="vhover" id="vHover"></div>
+          <div class="vscrub-hint">Scrub bar: click or drag to move through the video. White lines are cuts; click a line to jump to it.</div>
+        </div>
         <div class="vctl">
           <button id="vPlay" title="Play / pause (Space)">▶ Play</button>
+          <button id="vSecB" title="Back 1 second (Shift+←)">◀◀ 1 s</button>
           <button id="vStepB" title="Previous frame (← or ,)">◀ 1 frame</button>
           <button id="vStepF" title="Next frame (→ or .)">1 frame ▶</button>
+          <button id="vSecF" title="Forward 1 second (Shift+→)">1 s ▶▶</button>
+          <button id="vCutB" title="Previous cut (↑)">|◀ Cut</button>
+          <button id="vCutF" title="Next cut (↓)">Cut ▶|</button>
           <button id="vAddCut" title="Start a new clip at the frame shown">＋ Add cut at this frame</button>
-          <span class="note">Keys: Space, ← →, , . </span>
+          <span class="note">Keys: Space play · ← → or , . one frame · Shift+← → 1 s · ↑ ↓ previous / next cut</span>
         </div>
         <div class="vprog" id="vProg"><span id="vProgTxt">Scanning…</span><div class="ptrack"><div class="pfill" id="vProgFill"></div></div></div>
         <div><div class="lab" style="margin-bottom:6px">Clips <span class="note" id="vClipN"></span></div><div class="clips" id="vClips"></div></div>
@@ -296,6 +322,10 @@
           <div class="vm-row"><label><input type="radio" name="vStore" value="embed" id="vEmbed"> Embed in the review HTML</label><label><input type="radio" name="vStore" value="sidecar" id="vSidecar"> Keep as a separate file (sidecar)</label></div>
           <div class="note" id="vStoreNote" style="margin-top:6px"></div>
         </div>
+        <div><div class="lab" style="margin-bottom:6px">Size</div>
+          <div class="vm-row"><button id="vCompress">Downres / compress…</button><button id="vCmpDl" hidden title="Save the compressed video next to the review HTML">Download compressed file</button><button id="vCmpRevert" hidden>Use original</button></div>
+          <div class="note" id="vCmpInfo" style="margin-top:6px"></div>
+        </div>
         <div><div class="lab" style="margin-bottom:6px">Cuts</div>
           <div class="vm-row"><label><input type="checkbox" id="vDetect" checked> Detect cuts automatically</label><button id="vRescan">Rescan</button></div>
           <div class="note" style="margin-top:6px">Hard cuts are found by comparing frames. Dissolves, fades and very fast motion can be missed or produce false cuts: use <b>Add cut at this frame</b> and the ✕ buttons to fix them. Off means the video is one continuous shot.</div>
@@ -307,8 +337,26 @@
   </div>
 </div>
 
+<div id="cmpModal">
+  <div class="vm cm" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+    <div class="gm-head"><div><h2 id="cmTitle">Downres / compress before processing</h2><div class="sub" id="cmSub"></div></div><button class="x" id="cmClose" title="Keep original">✕</button></div>
+    <div class="cm-body">
+      <div class="warn" id="cmBig" hidden></div>
+      <div><div class="lab" style="margin-bottom:6px">Resolution</div><div class="vm-row" id="cmRes"></div><div class="note" style="margin-top:4px">By the short side; the aspect ratio is kept and nothing is upscaled.</div></div>
+      <div><div class="lab" style="margin-bottom:6px">Quality</div><div class="vm-row" id="cmQ"></div></div>
+      <div class="cm-est" id="cmEst"></div>
+      <div class="note">This runs first; the frame-rate estimate, cut detection, thumbnails and the review file then all use the compressed video. Every frame is kept with its timing, so frame numbers and timecodes still match the original. The result is an MP4 (H.264); AAC audio is kept as it is, other audio is re-encoded when the browser can.</div>
+      <div class="vprog" id="cmProg"><span id="cmProgTxt">Starting…</span><div class="ptrack"><div class="pfill" id="cmProgFill"></div></div></div>
+      <div class="note" id="cmMsg"></div>
+    </div>
+    <div class="vm-foot"><span id="cmFoot"></span><span class="spacer"></span><button id="cmKeep">Keep original</button><button class="primary" id="cmGo">Compress</button></div>
+  </div>
+</div>
+
 <script id="gallery-template" type="text/plain">__GALLERY__</script>
 <script id="viewer-template" type="text/plain">__VIEWER__</script>
+<script>__MP4BOX__</script>
+<script>__MP4MUXER__</script>
 <script>__BUILDER_JS__</script>
 </body>
 </html>

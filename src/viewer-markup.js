@@ -54,6 +54,29 @@
     return c.toDataURL('image/jpeg', 0.9);
   }
 
+  // ---------- Markup toolbar (shared by the photo editor and the video player) ----------
+  const mkBarHtml = hint => `
+      <div class="grp">${[['pen','Pen'],['hl','Highlighter'],['arrow','Arrow'],['box','Box']].map(([k,l]) => `<button type="button" data-tool="${k}" title="${l}">${ICON[k]}<span>${l}</span></button>`).join('')}</div>
+      <div class="grp">${COLORS.map((c, k) => `<button type="button" class="sw" data-color="${c}" style="background:${c}" title="${COLOR_NAMES[k]}"></button>`).join('')}</div>
+      <div class="grp">${SIZES.map((z, k) => `<button type="button" class="sz" data-size="${k}" title="${['Thin','Medium','Thick'][k]}"><i style="width:${z + 3}px;height:${z + 3}px"></i></button>`).join('')}</div>
+      <div class="grp"><button type="button" data-act="undo" title="Undo">${ICON.undo}</button><button type="button" data-act="redo" title="Redo">${ICON.redo}</button><button type="button" data-act="clear" title="Clear all markup">${ICON.trash}<span>Clear</span></button></div>
+      <span class="mk-hint">${hint}</span>`;
+  // reflects the shared tool choice plus undo/redo/clear availability on one toolbar
+  const mkBarSync = (bar, n, nRedo) => {
+    bar.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('sel', b.dataset.tool === tool.t));
+    bar.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('sel', b.dataset.color === tool.c));
+    bar.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('sel', +b.dataset.size === tool.s));
+    bar.querySelector('[data-act=undo]').disabled = !n;
+    bar.querySelector('[data-act=redo]').disabled = !nRedo;
+    bar.querySelector('[data-act=clear]').disabled = !n;
+  };
+  // the pen/colour/size buttons of a toolbar change the shared tool; returns true when one of them was clicked
+  const mkBarPick = b => {
+    if (b.dataset.tool) tool.t = b.dataset.tool; else if (b.dataset.color) tool.c = b.dataset.color; else if (b.dataset.size) tool.s = +b.dataset.size; else return false;
+    return true;
+  };
+  const r1 = v => Math.round(v * 10) / 10;
+
   // ---------- Markup tool (lives in the editor modal; one image at a time) ----------
   const ed = $('editor'), edStage = ed.querySelector('.stage'), edImg = edStage.querySelector('img'), edCv = edStage.querySelector('canvas');
   const edBar = ed.querySelector('.mk-bar'), edMkBtn = ed.querySelector('.mk-btn');
@@ -62,20 +85,10 @@
     const ctx = edCv.getContext('2d');
     const paint = () => { ctx.clearRect(0, 0, edCv.width, edCv.height); if (!it) return; it.marks.forEach(m => drawMark(ctx, m)); if (cur) drawMark(ctx, cur); };
     const changed = () => { autosave(); const e = entryOf(it); if (e) { e.el._paint(); e.el._refresh(); } };
-    edBar.innerHTML = `
-      <div class="grp">${[['pen','Pen'],['hl','Highlighter'],['arrow','Arrow'],['box','Box']].map(([k,l]) => `<button data-tool="${k}" title="${l}">${ICON[k]}<span>${l}</span></button>`).join('')}</div>
-      <div class="grp">${COLORS.map((c, k) => `<button class="sw" data-color="${c}" style="background:${c}" title="${COLOR_NAMES[k]}"></button>`).join('')}</div>
-      <div class="grp">${SIZES.map((z, k) => `<button class="sz" data-size="${k}" title="${['Thin','Medium','Thick'][k]}"><i style="width:${z + 3}px;height:${z + 3}px"></i></button>`).join('')}</div>
-      <div class="grp"><button data-act="undo" title="Undo">${ICON.undo}</button><button data-act="redo" title="Redo">${ICON.redo}</button><button data-act="clear" title="Clear all markup on this image">${ICON.trash}<span>Clear</span></button></div>
-      <span class="mk-hint">Draw on the image · click Done when finished</span>`;
+    edBar.innerHTML = mkBarHtml('Draw on the image · click Done when finished');
     const sync = () => {
-      edBar.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('sel', b.dataset.tool === tool.t));
-      edBar.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('sel', b.dataset.color === tool.c));
-      edBar.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('sel', +b.dataset.size === tool.s));
       const n = it ? it.marks.length : 0;
-      edBar.querySelector('[data-act=undo]').disabled = !n;
-      edBar.querySelector('[data-act=redo]').disabled = !redo.length;
-      edBar.querySelector('[data-act=clear]').disabled = !n;
+      mkBarSync(edBar, n, redo.length);
       const on = edStage.classList.contains('drawing');
       edMkBtn.classList.toggle('on', on);
       edMkBtn.innerHTML = on ? `${ICON.pencil}<span class="t">Done</span>` : `${ICON.pencil}<span class="t">Mark up</span>${n ? ` <span class="badge">${n}</span>` : ''}`;
@@ -84,15 +97,12 @@
     edMkBtn.addEventListener('click', () => setDrawing(!edStage.classList.contains('drawing')));
     edBar.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || b.disabled || !it) return;
-      if (b.dataset.tool) tool.t = b.dataset.tool;
-      if (b.dataset.color) tool.c = b.dataset.color;
-      if (b.dataset.size) tool.s = +b.dataset.size;
+      mkBarPick(b);
       if (b.dataset.act === 'undo' && it.marks.length) { redo.push(it.marks.pop()); paint(); changed(); }
       if (b.dataset.act === 'redo' && redo.length) { it.marks.push(redo.pop()); paint(); changed(); }
       if (b.dataset.act === 'clear' && it.marks.length && confirm('Clear all markup on this image?')) { it.marks.length = 0; redo.length = 0; paint(); changed(); }
       sync();
     });
-    const r1 = v => Math.round(v * 10) / 10;
     const pt = e => { const r = edCv.getBoundingClientRect(); return [r1((e.clientX - r.left) * it.w / r.width), r1((e.clientY - r.top) * it.h / r.height)]; };
     edCv.addEventListener('pointerdown', e => {
       if (!it || !edStage.classList.contains('drawing') || e.button > 0) return;

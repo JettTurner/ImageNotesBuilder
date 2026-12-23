@@ -47,7 +47,7 @@
       <div class="vmain">
         <div class="vclips"></div>
         <div class="vright">
-          <div class="vstage"><video playsinline preload="auto" draggable="false"></video><div class="vov">Loading video…</div>
+          <div class="vstage"><video playsinline preload="auto" draggable="false"></video><canvas class="vmkcv" draggable="false"></canvas><div class="vdraw-hint">Draw mode · strokes go to the comment at this frame</div><div class="vov">Loading video…</div>
             <div class="vmiss" hidden><div class="vmiss-t"></div><button type="button" class="vpick">Choose video file</button><input type="file" accept="video/*" hidden></div></div>
           <div class="vtl"><canvas draggable="false"></canvas><div class="vio" hidden></div><div class="vph"></div>
             <div class="vhover" hidden><div class="hc"><img alt="" draggable="false"><canvas draggable="false"></canvas></div><div class="ht"></div><div class="hn"></div></div></div>
@@ -57,20 +57,29 @@
             <div class="grp"><button data-a="c-1" title="Previous comment ([)">Prev comment</button><button data-a="c+1" title="Next comment (])">Next comment</button></div>
             <div class="grp"><button data-a="k-1" title="Previous cut (Up)">Prev cut</button><button data-a="k+1" title="Next cut (Down)">Next cut</button></div>
             <div class="grp"><button data-a="in" title="Set In point (I)">In</button><button data-a="out" title="Set Out point (O)">Out</button><button data-a="clear" title="Clear In/Out (Esc)">Clear</button></div>
+            <button type="button" class="mk-btn" data-a="draw" title="Draw over the video on this frame (D)">${ICON.pencil}<span class="t">Draw</span></button>
             <span class="spacer"></span>
+            <label class="vshow" title="While playing, show each comment's markup briefly on its frame"><input type="checkbox" checked> Show markup while playing</label>
+          </div>
+          <div class="mk-bar vmk-bar"></div>
+          <div class="vkeys"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> · <kbd>[</kbd><kbd>]</kbd> comments · <kbd>↑</kbd><kbd>↓</kbd> cuts · <kbd>I</kbd><kbd>O</kbd> in/out · <kbd>C</kbd> frame comment · <kbd>D</kbd> draw · <kbd>Esc</kbd> stop drawing / clear in/out</div>
+        </div>
+        <div class="vpanel">
+          <div class="vp-head">Comments<span class="vp-n"></span></div>
+          <div class="vp-add">
             <button data-a="frame" class="primary" title="Comment on this frame (C)">Frame comment</button>
             <button data-a="range" title="Comment on the In–Out range">Range comment</button>
             <button data-a="clip" title="General note for the current clip">Clip note</button>
             <button data-a="video" title="General note for the whole video">Video note</button>
           </div>
-          <div class="vkeys"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> · <kbd>[</kbd><kbd>]</kbd> comments · <kbd>↑</kbd><kbd>↓</kbd> cuts · <kbd>I</kbd><kbd>O</kbd> in/out · <kbd>C</kbd> frame comment · <kbd>Esc</kbd> clear in/out</div>
+          <div class="vp-list"></div>
         </div>
       </div>`;
     el.querySelector('.fname').textContent = it.name;
     el.querySelector('.vmeta').textContent = `${it.w}×${it.h} · ${(+it.fps).toFixed(it.fps % 1 ? 2 : 0)} fps · ${it.frames} frames · ${tcOf(it, it.frames - 1)} last frame${it.sidecar ? ' · sidecar file' : ''}`;
     pages.appendChild(el);
     const v = el.querySelector('video'), ov = el.querySelector('.vov'), tl = el.querySelector('.vtl'), tcv = tl.querySelector('canvas');
-    const P = { it, i, el, v, cur: 0, inF: null, outF: null, ready: false, markers: [], hoverCmt: null, lastDraw: -1 };
+    const P = { it, i, el, v, cur: 0, inF: null, outF: null, ready: false, markers: [], hoverCmt: null, lastDraw: -1, sel: null, drawing: false, showPlaying: true, hold: null };
     VPL.set(it, P);
     if (!activeVideo) activeVideo = P;
     el.addEventListener('pointerdown', () => { activeVideo = P; document.querySelectorAll('.vblock.active').forEach(x => x.classList.remove('active')); el.classList.add('active'); }, true);
@@ -93,7 +102,7 @@
     v.poster = it.poster || '';
 
     // -- overlay: timecode · frame · seconds, refreshed per presented frame when the browser supports it
-    const setFrame = f => { P.cur = f; paintOverlay(); paintPlayhead(); syncClips(); };
+    const setFrame = f => { P.cur = f; paintOverlay(); paintPlayhead(); syncClips(); P.paintMarkup(); P.syncAt(); };
     // While a keyboard seek is pending, frames and 'seeked' events from older seeks must not move the counter
     // backwards (holding the arrow key fires seeks faster than the decoder lands them).
     P.pending = null;
@@ -111,9 +120,9 @@
     }
     v.addEventListener('seeked', () => fromMedia(v.currentTime));
     v.addEventListener('pause', () => { fromMedia(v.currentTime); syncPlayBtn(); });
-    v.addEventListener('play', () => { P.pending = null; syncPlayBtn(); }); v.addEventListener('ended', syncPlayBtn);
+    v.addEventListener('play', () => { P.pending = null; P.setDrawing(false); syncPlayBtn(); }); v.addEventListener('ended', syncPlayBtn);
     v.addEventListener('loadeddata', () => {
-      P.ready = true; setFrame(frameAt(it, v.currentTime));
+      P.ready = true; setFrame(frameAt(it, v.currentTime)); layoutCv();
       v.removeAttribute('poster'); // the poster is only a placeholder while loading; from here on show the real current frame
       // A sidecar file opened from disk plays, but browsers refuse to read its pixels (tainted canvas), so frame stills
       // cannot be captured until the same file is chosen through the picker (that gives a readable blob URL).
@@ -124,7 +133,7 @@
     function syncPlayBtn() { el.querySelector('[data-a=play]').textContent = v.paused || v.ended ? 'Play' : 'Pause'; }
 
     // -- transport
-    P.seek = f => { f = Math.max(0, Math.min(it.frames - 1, Math.round(f))); if (!v.paused) v.pause(); v.playbackRate = 1; P.pending = timeOf(it, f); v.currentTime = P.pending; P.cur = f; paintOverlay(); paintPlayhead(); syncClips(); };
+    P.seek = f => { f = Math.max(0, Math.min(it.frames - 1, Math.round(f))); if (!v.paused) v.pause(); v.playbackRate = 1; P.pending = timeOf(it, f); v.currentTime = P.pending; P.cur = f; paintOverlay(); paintPlayhead(); syncClips(); P.paintMarkup(); P.syncAt(); };
     P.toggle = () => { if (v.paused || v.ended) { P.pending = null; v.playbackRate = 1; v.play().catch(() => {}); } else v.pause(); };
     P.faster = () => { if (v.paused || v.ended) { P.pending = null; v.playbackRate = 1; v.play().catch(() => {}); } else v.playbackRate = Math.min(8, v.playbackRate * 2); };
     const fr = () => it.comments.filter(c => c.type === 'frame' || c.type === 'range').sort((a, b) => a.f - b.f);
@@ -139,15 +148,18 @@
       const a = P.inF === null ? 0 : P.inF, b = P.outF === null ? it.frames - 1 : P.outF;
       io.hidden = false; io.style.left = (a / it.frames * 100) + '%'; io.style.width = (Math.max(1, b - a + 1) / it.frames * 100) + '%';
     }
-    el.querySelector('.vctl').addEventListener('click', e => {
+    const onCtl = e => {
       const b = e.target.closest('button[data-a]'); if (!b) return;
       const a = b.dataset.a;
-      if (a === 'play') P.toggle(); else if (a === 'f-1') P.seek(P.cur - 1); else if (a === 'f+1') P.seek(P.cur + 1);
+      if (a === 'play') P.toggle(); else if (a === 'draw') P.setDrawing(!P.drawing); else if (a === 'f-1') P.seek(P.cur - 1); else if (a === 'f+1') P.seek(P.cur + 1);
       else if (a === 's-1') P.seek(P.cur - Math.round(it.fps)); else if (a === 's+1') P.seek(P.cur + Math.round(it.fps));
       else if (a === 'c-1') P.nextCmt(-1); else if (a === 'c+1') P.nextCmt(1); else if (a === 'k-1') P.nextCut(-1); else if (a === 'k+1') P.nextCut(1);
       else if (a === 'in') P.setIn(); else if (a === 'out') P.setOut(); else if (a === 'clear') P.clearIO();
       else if (a === 'frame') addComment(P, 'frame'); else if (a === 'range') addComment(P, 'range'); else if (a === 'clip') addComment(P, 'clip'); else if (a === 'video') addComment(P, 'video');
-    });
+    };
+    el.querySelector('.vctl').addEventListener('click', onCtl);
+    el.querySelector('.vp-add').addEventListener('click', onCtl);
+    el.querySelector('.vshow input').addEventListener('change', e => { P.showPlaying = e.target.checked; P.hold = null; P.paintMarkup(); });
 
     // -- timeline: sprite strip, cut lines, playhead, markers, hover preview, pointer scrubbing
     const ph = tl.querySelector('.vph');
@@ -198,7 +210,7 @@
         const cls = c.status === 'approved' ? ' ap' : c.status === 'rejected' ? ' dp' : '';
         if (c.type === 'range') { const r = document.createElement('div'); r.className = 'vrg' + cls; r.style.left = (c.f / it.frames * 100) + '%'; r.style.width = (Math.max(1, c.f2 - c.f + 1) / it.frames * 100) + '%'; tl.appendChild(r); }
         const m = document.createElement('div'); m.className = 'vmk' + cls; m.style.left = ((c.f + 0.5) / it.frames * 100) + '%'; m.title = `${tcOf(it, c.f)} · ${cmtLabel(c)}`; m._cmt = c;
-        m.addEventListener('click', ev => { ev.stopPropagation(); const e = entryOf(c); P.seek(c.f); if (e) openEd(e.el._idx); });
+        m.addEventListener('click', ev => { ev.stopPropagation(); P.seek(c.f); P.select(c); });
         tl.appendChild(m);
       });
     };
@@ -221,9 +233,178 @@
       syncClips();
     };
     function syncClips() { const k = clipIndex(it, P.cur); clipsEl.querySelectorAll('.vclip').forEach(d => d.classList.toggle('cur', +d.dataset.k === k)); }
-    P.paintCount = () => { const n = it.comments.length; el.querySelector('.vcount').textContent = n ? `${n} comment${n > 1 ? 's' : ''}` : 'No comments yet'; };
+    P.paintCount = () => { const n = it.comments.length; el.querySelector('.vcount').textContent = n ? `${n} comment${n > 1 ? 's' : ''}` : 'No comments yet'; el.querySelector('.vp-n').textContent = n ? `${n}` : ''; };
 
-    P.paintClips(); P.paintCount(); paintPlayhead(); paintOverlay();
+    // -- markup over the video: the comments at the current frame (or whose range contains it) are drawn on a canvas
+    //    laid exactly over the letterboxed picture. Marks are stored in still-pixel coordinates (c.w × c.h), so they
+    //    line up at any player size.
+    const stage = el.querySelector('.vstage'), mkcv = el.querySelector('.vmkcv'), mctx = mkcv.getContext('2d');
+    const atFrame = f => it.comments.filter(c => (c.type === 'frame' && c.f === f) || (c.type === 'range' && f >= c.f && f <= c.f2));
+    const stillDims = () => { const s = Math.min(1, 1600 / it.w); return { w: Math.round(it.w * s), h: Math.round(it.h * s) }; };
+    function pictureRect() { // the picture inside the video element (object-fit: contain), relative to the stage
+      const sr = stage.getBoundingClientRect(), vr = v.getBoundingClientRect();
+      const s = Math.min(vr.width / it.w, vr.height / it.h), pw = it.w * s, ph2 = it.h * s;
+      return { x: vr.left - sr.left + (vr.width - pw) / 2, y: vr.top - sr.top + (vr.height - ph2) / 2, w: pw, h: ph2 };
+    }
+    function layoutCv() {
+      const r = pictureRect(); if (!(r.w > 0) || !(r.h > 0)) return;
+      const dpr = window.devicePixelRatio || 1;
+      mkcv.style.left = r.x + 'px'; mkcv.style.top = r.y + 'px'; mkcv.style.width = r.w + 'px'; mkcv.style.height = r.h + 'px';
+      mkcv.width = Math.round(r.w * dpr); mkcv.height = Math.round(r.h * dpr);
+      P.paintMarkup();
+    }
+    if (window.ResizeObserver) new ResizeObserver(layoutCv).observe(v); else window.addEventListener('resize', layoutCv);
+    let cur = null, redo = [], redoFor = null; const pendingStrokes = []; // stroke in progress; strokes waiting for their comment to be created
+    P.shown = () => { // comments whose markup is visible right now
+      if (v.paused || v.ended) return atFrame(P.cur);
+      if (!P.showPlaying) return [];
+      const now = performance.now(), a = atFrame(P.cur);
+      if (a.length) P.hold = { list: a, until: now + 500 };
+      return P.hold && P.hold.until > now ? P.hold.list : [];
+    };
+    P.paintMarkup = () => {
+      const dpr = window.devicePixelRatio || 1, W = mkcv.width / dpr; if (!W) return;
+      mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, mkcv.width, mkcv.height);
+      const draw = (marks, w) => { const k = W / (w || it.w); mctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); marks.forEach(m => drawMark(mctx, m)); };
+      P.shown().forEach(c => draw(c.marks, c.w));
+      if (pendingStrokes.length) draw(pendingStrokes, stillDims().w);
+      if (cur) draw([cur], cur._w);
+    };
+    // drawing: strokes go to the selected comment when it is at this frame, else to the frame comment at this frame,
+    // else a new frame comment (or range comment when In/Out are set) is created first
+    const bar = el.querySelector('.vmk-bar'), mkBtn = el.querySelector('.mk-btn');
+    bar.innerHTML = mkBarHtml('Strokes are saved to the comment at this frame · D or Done to stop');
+    const targetAt = () => (P.sel && atFrame(P.cur).includes(P.sel)) ? P.sel : (it.comments.find(c => c.type === 'frame' && c.f === P.cur) || null);
+    let creating = null;
+    const ensureTarget = () => {
+      const t0 = targetAt(); if (t0) return Promise.resolve(t0);
+      if (!creating) creating = addComment(P, (P.inF !== null || P.outF !== null) ? 'range' : 'frame', true).finally(() => { creating = null; });
+      return creating;
+    };
+    P.syncBar = () => {
+      const t0 = targetAt(); if (t0 !== redoFor) { redo = []; redoFor = t0; }
+      mkBarSync(bar, t0 ? t0.marks.length : 0, redo.length);
+      mkBtn.classList.toggle('on', P.drawing);
+      mkBtn.innerHTML = P.drawing ? `${ICON.pencil}<span class="t">Done</span>` : `${ICON.pencil}<span class="t">Draw</span>`;
+    };
+    P.setDrawing = on => {
+      on = !!on; if (on === P.drawing) return;
+      if (on && !v.paused && !v.ended) v.pause();
+      P.drawing = on; stage.classList.toggle('drawing', on); bar.classList.toggle('show', on); P.syncBar();
+    };
+    const changed = c => { autosave(); const e = entryOf(c); if (e) { e.el._paint(); e.el._refresh(); } P.paintMarkup(); P.syncBar(); };
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      mkBarPick(b);
+      const t0 = targetAt();
+      if (t0 && b.dataset.act === 'undo' && t0.marks.length) { redo.push(t0.marks.pop()); changed(t0); }
+      if (t0 && b.dataset.act === 'redo' && redo.length) { t0.marks.push(redo.pop()); changed(t0); }
+      if (t0 && b.dataset.act === 'clear' && t0.marks.length && confirm('Clear all markup on this comment?')) { t0.marks.length = 0; redo.length = 0; changed(t0); }
+      P.syncBar();
+    });
+    mkcv.addEventListener('pointerdown', e => {
+      if (!P.drawing || e.button > 0 || cur) return;
+      if (!P.ready) return;
+      if (P.tainted) { status('To draw, choose the video file first (button under the video)'); return; }
+      e.preventDefault(); mkcv.setPointerCapture(e.pointerId);
+      const t0 = targetAt(), dims = t0 ? { w: t0.w, h: t0.h } : stillDims();
+      const r = mkcv.getBoundingClientRect(), k = dims.w / r.width; // screen px -> still px
+      const pt = ev => [r1((ev.clientX - r.left) * k), r1((ev.clientY - r.top) * k)];
+      const [x, y] = pt(e);
+      cur = { t: tool.t, c: tool.c, w: r1(SIZES[tool.s] * (tool.t === 'hl' ? 3.5 : 1) * k), p: (tool.t === 'pen' || tool.t === 'hl') ? [x, y] : [x, y, x, y] };
+      Object.defineProperties(cur, { _pt: { value: pt }, _w: { value: dims.w }, _k: { value: k } }); // non-enumerable: not saved
+      ensureTarget().catch(() => {}); // capture the still now so the comment is ready when the stroke ends
+      P.paintMarkup();
+    });
+    mkcv.addEventListener('pointermove', e => {
+      if (!cur) return;
+      const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e], minD = cur._k * 1.5;
+      for (const ev of evs) {
+        const [x, y] = cur._pt(ev);
+        if (cur.t === 'pen' || cur.t === 'hl') { const n = cur.p.length; if (Math.hypot(x - cur.p[n - 2], y - cur.p[n - 1]) >= minD) cur.p.push(x, y); }
+        else { cur.p[2] = x; cur.p[3] = y; }
+      }
+      P.paintMarkup();
+    });
+    const endStroke = async () => {
+      if (!cur) return;
+      const m = cur; cur = null;
+      const p = m.p, tiny = (m.t === 'arrow' || m.t === 'box') && Math.hypot(p[2] - p[0], p[3] - p[1]) < 4;
+      if (tiny) { P.paintMarkup(); return; }
+      const stroke = { t: m.t, c: m.c, w: m.w, p: m.p }, drawnW = m._w;
+      pendingStrokes.push(stroke); P.paintMarkup();
+      let t0 = null; try { t0 = await ensureTarget(); } catch (x) { t0 = null; }
+      pendingStrokes.splice(pendingStrokes.indexOf(stroke), 1);
+      if (!t0) { P.paintMarkup(); return; }
+      if (t0.w && t0.w !== drawnW) { const q = t0.w / drawnW; stroke.p = stroke.p.map(n => r1(n * q)); stroke.w = r1(stroke.w * q); }
+      t0.marks.push(stroke); if (redoFor === t0) redo.length = 0;
+      changed(t0);
+    };
+    mkcv.addEventListener('pointerup', endStroke);
+    mkcv.addEventListener('pointercancel', endStroke);
+    mkcv.addEventListener('dragstart', e => e.preventDefault());
+
+    // -- comment panel: one row per comment, the selected one expands for editing
+    const plist = el.querySelector('.vp-list'), rows = new Map(); // comment -> row element
+    const panelSort = () => [...it.comments].sort((a, b) => {
+      const ka = a.type === 'video' ? -1 : a.f, kb = b.type === 'video' ? -1 : b.f; if (ka !== kb) return ka - kb;
+      const o = x => x.type === 'clip' ? 0 : x.type === 'range' ? 1 : 2; return o(a) - o(b);
+    });
+    const rowFor = c => {
+      const d = document.createElement('div'); d.className = 'vp-c';
+      d.innerHTML = `<div class="vp-row"><span class="dot"></span><span class="vp-tc"></span><span class="vp-kind"></span><span class="vp-mk" title="Markup strokes">${ICON.pencil}<span></span></span></div><div class="vp-line"></div>
+        <div class="vp-edit"><input class="vp-cap" placeholder="Caption"><textarea class="vp-notes" placeholder="Notes"></textarea>
+          <div class="vp-btns"><span class="rv"><button type="button" class="ap" title="Approve">Approve</button><button type="button" class="dp" title="Disapprove (greys it out)">Disapprove</button></span><button type="button" class="vp-go">Go to frame</button><button type="button" class="vp-del" title="Delete this comment">Delete</button></div>
+          <div class="vp-hint"></div></div>`;
+      const cap = d.querySelector('.vp-cap'), notes = d.querySelector('.vp-notes');
+      d._refresh = () => {
+        d.querySelector('.vp-tc').textContent = c.type === 'frame' ? tcOf(it, c.f) : c.type === 'range' ? `${tcOf(it, c.f)} – ${tcOf(it, c.f2)}` : c.type === 'clip' ? clipName(it, c.clip) : 'Whole video';
+        d.querySelector('.vp-kind').textContent = c.type === 'frame' ? `frame ${c.f}` : c.type === 'range' ? `frames ${c.f}–${c.f2}` : c.type === 'clip' ? 'clip note' : 'video note';
+        const line = (c.title || '').trim() || (c.notes || '').trim().split('\n')[0] || '';
+        d.querySelector('.vp-line').textContent = line || 'No notes yet'; d.querySelector('.vp-line').classList.toggle('empty', !line);
+        d.querySelector('.vp-mk').classList.toggle('show', c.marks.length > 0); d.querySelector('.vp-mk span').textContent = c.marks.length;
+        d.classList.toggle('st-approved', c.status === 'approved'); d.classList.toggle('st-rejected', c.status === 'rejected');
+        d.querySelector('.ap').classList.toggle('on', c.status === 'approved'); d.querySelector('.dp').classList.toggle('on', c.status === 'rejected');
+        if (document.activeElement !== cap) cap.value = c.title || '';
+        if (document.activeElement !== notes) notes.value = c.notes || '';
+        d.querySelector('.vp-go').hidden = c.type === 'video';
+        d.querySelector('.vp-go').textContent = c.type === 'clip' ? 'Go to clip' : c.type === 'range' ? 'Go to In frame' : 'Go to frame';
+        d.querySelector('.vp-hint').textContent = c.type === 'frame' || c.type === 'range' ? `Draw (D) on this ${c.type === 'range' ? 'range' : 'frame'} to add markup · ${c.marks.length ? `${c.marks.length} stroke${c.marks.length > 1 ? 's' : ''}` : 'no markup yet'}` : '';
+      };
+      d.addEventListener('click', ev => {
+        if (ev.target.closest('.vp-edit')) return;
+        if (c.type === 'frame' || c.type === 'range') P.seek(c.f); else if (c.type === 'clip') P.seek(clipRange(it, c.clip)[0]);
+        P.select(c, false);
+      });
+      const card = () => entryOf(c);
+      cap.addEventListener('input', () => { c.title = cap.value; const e = card(); if (e) e.el._refresh(); d._refresh(); autosave(); });
+      notes.addEventListener('input', () => { c.notes = notes.value; const e = card(); if (e) e.el._refresh(); d._refresh(); autosave(); });
+      d.querySelector('.ap').addEventListener('click', () => { c.status = c.status === 'approved' ? '' : 'approved'; const e = card(); if (e) e.el._apply(); else d._refresh(); autosave(); });
+      d.querySelector('.dp').addEventListener('click', () => { c.status = c.status === 'rejected' ? '' : 'rejected'; const e = card(); if (e) e.el._apply(); else d._refresh(); autosave(); });
+      d.querySelector('.vp-go').addEventListener('click', () => { if (c.type === 'clip') P.seek(clipRange(it, c.clip)[0]); else P.seek(c.f); });
+      d.querySelector('.vp-del').addEventListener('click', () => { if (confirm('Delete this comment?')) { if (P.sel === c) P.sel = null; deleteComment(it, c); } });
+      d._refresh();
+      return d;
+    };
+    P.paintPanel = () => {
+      plist.innerHTML = ''; rows.clear();
+      const list = panelSort();
+      if (!list.length) { const em = document.createElement('div'); em.className = 'vp-empty'; em.textContent = 'No comments yet. Pause on a frame and click Frame comment (C), or click Draw (D) and doodle over the video.'; plist.appendChild(em); }
+      list.forEach(c => { const d = rowFor(c); rows.set(c, d); plist.appendChild(d); });
+      if (P.sel && !rows.has(P.sel)) P.sel = null;
+      P.syncSel(); P.syncAt(); P.syncBar();
+    };
+    P.syncRows = () => { rows.forEach(d => d._refresh()); P.syncBar(); };
+    P.syncSel = () => { rows.forEach((d, c) => d.classList.toggle('sel', c === P.sel)); };
+    P.syncAt = () => { const a = atFrame(P.cur); rows.forEach((d, c) => d.classList.toggle('at', a.includes(c))); };
+    P.select = (c, focus) => {
+      P.sel = c || null; P.syncSel(); P.syncBar();
+      const d = c ? rows.get(c) : null; if (!d) return;
+      d.scrollIntoView({ block: 'nearest' });
+      if (focus) d.querySelector('.vp-cap').focus({ preventScroll: true });
+    };
+
+    P.paintClips(); P.paintCount(); paintPlayhead(); paintOverlay(); P.syncBar();
     renderComments(P);
   }
 
@@ -253,15 +434,16 @@
       const card = makeCard(cmtEntry(it, i, c)); card._vid = it;
       after.after(card); after = card;
     });
-    P.paintMarkers(); P.paintClips(); P.paintCount();
+    P.paintMarkers(); P.paintClips(); P.paintCount(); P.paintPanel(); P.paintMarkup();
   }
-  // called from a card's refresh (status/notes changed): markers and counts follow
-  function videoCardChanged(it) { const P = VPL.get(it); if (P) { P.paintMarkers(); P.paintCount(); } }
+  // called from a card's refresh (status/notes changed): markers, counts and panel rows follow
+  function videoCardChanged(it) { const P = VPL.get(it); if (P) { P.paintMarkers(); P.paintCount(); P.syncRows(); P.paintMarkup(); } }
   function showInVideo(e, scrollAndFocus) {
     const P = VPL.get(e.video); if (!P || !e.cmt) return;
     const c = e.cmt;
     if (c.type === 'frame' || c.type === 'range') P.seek(c.f); else if (c.type === 'clip') P.seek(clipRange(e.video, c.clip)[0]);
     activeVideo = P;
+    P.select(c, false);
     if (scrollAndFocus) P.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function deleteComment(it, c) {
@@ -280,30 +462,34 @@
       await new Promise(r => { const d = () => { v.removeEventListener('seeked', d); r(); }; v.addEventListener('seeked', d); v.currentTime = want; setTimeout(d, 2000); });
     }
     await new Promise(r => requestAnimationFrame(() => r()));
-    const s = Math.min(1, 1280 / it.w), w = Math.round(it.w * s), h = Math.round(it.h * s);
+    const s = Math.min(1, 1600 / it.w), w = Math.round(it.w * s), h = Math.round(it.h * s);
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
     return { src: c.toDataURL('image/jpeg', 0.82), w, h };
   }
   const imgDims = src => new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth || 320, h: im.naturalHeight || 180 }); im.onerror = () => res({ w: 320, h: 180 }); im.src = src; });
+  // Adds a comment at the current frame (or In–Out range / clip / whole video), selects it in the panel and, unless
+  // it was created by drawing (fromDraw), focuses its caption. Returns the comment, or null if nothing was added.
   let addingCmt = false;
-  async function addComment(P, type) {
-    if (addingCmt) return; addingCmt = true;
+  async function addComment(P, type, fromDraw) {
+    if (addingCmt) return null; addingCmt = true;
     const it = P.it;
     try {
       const c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, f: P.cur, clip: clipIndex(it, P.cur), marks: [], title: '', notes: '', status: '' };
       if (type === 'range') {
-        if (P.inF === null && P.outF === null) { status('Set In and Out first (I and O keys)'); return; }
+        if (P.inF === null && P.outF === null) { status('Set In and Out first (I and O keys)'); return null; }
         c.f = P.inF === null ? 0 : P.inF; c.f2 = P.outF === null ? it.frames - 1 : P.outF; if (c.f2 < c.f) [c.f, c.f2] = [c.f2, c.f];
-        c.clip = clipIndex(it, c.f); P.seek(c.f);
+        c.clip = clipIndex(it, c.f);
+        if (!(fromDraw && P.cur >= c.f && P.cur <= c.f2)) P.seek(c.f); // when drawing inside the range, the still is the frame being drawn on
       }
       if (type === 'frame' || type === 'range') { status('Capturing frame...'); Object.assign(c, await captureStill(P)); }
       else if (type === 'clip') { c.f = clipRange(it, c.clip)[0]; const src = (it.clips[c.clip] && it.clips[c.clip].thumb) || it.poster; Object.assign(c, { src }, await imgDims(src)); }
       else { c.f = 0; c.clip = 0; const src = it.poster; Object.assign(c, { src }, await imgDims(src)); }
       it.comments.push(c);
       renderComments(P); reindex(); autosave();
-      const e = entryOf(c); if (e) openEd(e.el._idx);
+      P.select(c, !fromDraw);
       status('Comment added', true);
-    } catch (e) { console.error(e); status('Could not add the comment: ' + e.message); }
+      return c;
+    } catch (e) { console.error(e); status('Could not add the comment: ' + e.message); return null; }
     finally { addingCmt = false; }
   }
 
@@ -325,7 +511,8 @@
     else if (k === 'ArrowUp') P.nextCut(-1); else if (k === 'ArrowDown') P.nextCut(1);
     else if (k === 'i' || k === 'I') P.setIn(); else if (k === 'o' || k === 'O') P.setOut();
     else if (k === 'c' || k === 'C') addComment(P, 'frame');
-    else if (k === 'Escape') { if (P.inF === null && P.outF === null) done = false; else P.clearIO(); }
+    else if (k === 'd' || k === 'D') P.setDrawing(!P.drawing);
+    else if (k === 'Escape') { if (P.drawing) P.setDrawing(false); else if (P.inF === null && P.outF === null) done = false; else P.clearIO(); }
     else done = false;
     if (done) e.preventDefault();
   });

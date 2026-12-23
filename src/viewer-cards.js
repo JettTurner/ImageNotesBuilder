@@ -23,7 +23,7 @@
       <input type="checkbox" class="pick" title="Select (Shift-click for a range)">
       <div class="thumb"><span class="stamp"></span><div class="stage"><img alt="" draggable="false"><canvas draggable="false"></canvas></div></div>
       <div class="body">
-        <div class="row"><span class="num"></span><span class="fname"></span><span class="mk-n" title="Markup strokes on this image">${ICON.pencil}<span></span></span><span class="open-hint">${ICON.pencil}Click to edit</span></div>
+        <div class="row"><span class="num"></span><span class="fname"></span><span class="mk-n" title="Markup strokes on this image">${ICON.pencil}<span></span></span><span class="open-hint">${ICON.pencil}${e.cmt ? 'Click to open in the player' : 'Click to edit'}</span></div>
         <div class="ttl"></div>
         <div class="prev"></div>
       </div>`;
@@ -52,6 +52,7 @@
     el.addEventListener('click', ev => {
       if (ev.target.closest('.pick')) return;
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { ev.preventDefault(); pickClick(el._idx, ev.shiftKey, true); return; }
+      if (e.cmt) { showInVideo(e, true); return; } // video comments are edited in the player, not the modal
       openEd(el._idx);
     });
     el.querySelector('.pick').addEventListener('click', ev => { pickClick(el._idx, ev.shiftKey, true); }); // syncPick() sets .checked from the selection

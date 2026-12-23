@@ -54,7 +54,7 @@
           <button data-a="up" ${first ? 'disabled' : ''} title="Move earlier">←</button>
           <button data-a="down" ${last ? 'disabled' : ''} title="Move later">→</button>
           <button data-a="del" class="del" title="Remove">✕</button></div>
-          <div class="vrow"><button data-a="vset" class="vset">Video settings</button><span>${it.clips.length} clip${it.clips.length > 1 ? 's' : ''} · ${it.store === 'embed' ? 'embedded' : 'sidecar'}</span></div>`;
+          <div class="vrow"><button data-a="vset" class="vset">Video settings</button><span>${it.clips.length} clip${it.clips.length > 1 ? 's' : ''} · ${it.store === 'embed' ? 'embedded' : 'sidecar'}${it.compressed ? ' · ' + cmpLine(it) : ''}</span></div>`;
         el.querySelector('img').src = it.thumb;
         el.querySelector('.vbadge').textContent = `▶ ${fmtDur(it.duration)} · ${it.fps} fps`;
         el.querySelector('.f').textContent = it.name; el.querySelector('.f').title = it.name;
@@ -151,7 +151,7 @@
 
   // ---------- Unsaved-work warning: images live only in this page until "Generate HTML" ----------
   // Snapshot of what was last generated (order, images, section names, title); anything different counts as unsaved.
-  const snap = () => JSON.stringify([$('docTitle').value.trim(), items.map(x => x.kind === 'sec' ? 's:' + x.name : x.kind === 'video' ? `v:${x.uid}:${x.fps}:${x.tcStart}:${x.store}:${x.clips.map(c => c.t.toFixed(3) + '=' + c.name).join(',')}` : 'i:' + x.uid)]);
+  const snap = () => JSON.stringify([$('docTitle').value.trim(), items.map(x => x.kind === 'sec' ? 's:' + x.name : x.kind === 'video' ? `v:${x.uid}:${x.file.size}:${x.fps}:${x.tcStart}:${x.store}:${x.clips.map(c => c.t.toFixed(3) + '=' + c.name).join(',')}` : 'i:' + x.uid)]);
   let genSnap = null;
   const isDirty = () => busy || (items.length > 0 && snap() !== genSnap);
   function syncDirty() { const d = $('dirty'); if (d) d.hidden = !isDirty(); }

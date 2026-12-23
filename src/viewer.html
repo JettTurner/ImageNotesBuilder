@@ -179,13 +179,15 @@
   @media (max-width:520px){main.grid{--cols:1!important}}
   /* ---- video blocks ---- */
   .vblock{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.03);display:flex;flex-direction:column;gap:10px;scroll-margin-top:80px}
+  /* the player block needs room for the clip list, the picture and the comment panel: it breaks out of the 960px column */
+  main:not(.grid) .vblock{--vbw:min(1480px,calc(100vw - 40px));width:var(--vbw);margin-left:calc((100% - var(--vbw)) / 2)}
   .vblock.active{border-color:#b9c9ee}
   main.grid .vblock,main.grid .sec-sub{grid-column:1/-1}
   .vhead{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
   .vhead .vmeta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
   .vhead .vcount{margin-left:auto;font-size:12px;color:var(--muted)}
   .vmain{display:flex;gap:12px;min-height:0}
-  .vclips{width:230px;flex:none;display:flex;flex-direction:column;gap:6px;max-height:560px;overflow:auto}
+  .vclips{width:210px;flex:none;display:flex;flex-direction:column;gap:6px;max-height:620px;overflow:auto}
   .vclip{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fff}
   .vclip:hover{border-color:#c9d1dd}
   .vclip.cur{border-color:var(--accent);background:#f3f7ff}
@@ -196,6 +198,49 @@
   .vright{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
   .vstage{position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;max-height:62vh;min-height:160px}
   .vstage video{max-width:100%;max-height:62vh;display:block;width:100%;object-fit:contain}
+  /* markup overlay: sized by script to the letterboxed picture inside the video element */
+  .vstage .vmkcv{position:absolute;left:0;top:0;pointer-events:none;z-index:2;touch-action:none}
+  .vstage.drawing .vmkcv{pointer-events:auto;cursor:crosshair}
+  .vstage.drawing{outline:2px solid var(--accent);outline-offset:-2px}
+  .vstage .vov{z-index:3}
+  .vdraw-hint{position:absolute;right:10px;top:10px;z-index:3;background:rgba(47,111,237,.9);color:#fff;font-size:12px;padding:4px 9px;border-radius:6px;pointer-events:none;display:none}
+  .vstage.drawing .vdraw-hint{display:block}
+  .vctl .mk-btn{padding:6px 10px;font-size:12.5px}
+  .vctl label.vshow{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .vmk-bar{padding:6px 8px;background:#f5f7fb;border:1px solid var(--line);border-radius:10px}
+  /* comment panel */
+  .vpanel{width:320px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0;max-height:min(760px,calc(62vh + 150px))}
+  .vp-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .vp-head .vp-n{font-weight:500;letter-spacing:0;text-transform:none;margin-left:auto}
+  .vp-add{display:flex;flex-wrap:wrap;gap:5px}
+  .vp-add button{padding:5px 9px;font-size:12px}
+  .vp-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:1px}
+  .vp-empty{font-size:13px;color:var(--muted);padding:12px 8px;line-height:1.5;background:#f7f8fa;border-radius:10px}
+  .vp-c{border:1px solid var(--line);border-radius:10px;background:#fff;padding:7px 9px;cursor:pointer;font-size:12.5px}
+  .vp-c:hover{border-color:#c9d1dd}
+  .vp-c.at{background:#f3f7ff}
+  .vp-c.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;cursor:default}
+  .vp-c .vp-row{display:flex;align-items:center;gap:6px;min-width:0}
+  .vp-c .dot{width:9px;height:9px;border-radius:50%;background:#8a919c;flex:none}
+  .vp-c.st-approved .dot{background:#1f9d55} .vp-c.st-rejected .dot{background:#d64545}
+  .vp-c .vp-tc{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--ink);white-space:nowrap}
+  .vp-c .vp-kind{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .vp-c .vp-mk{margin-left:auto;display:none;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--accent-d);flex:none}
+  .vp-c .vp-mk.show{display:inline-flex} .vp-c .vp-mk svg{width:11px;height:11px}
+  .vp-c .vp-line{margin-top:3px;color:#4b5263;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vp-c .vp-line.empty{color:var(--muted);font-style:italic}
+  .vp-c.st-rejected .vp-line,.vp-c.st-rejected .vp-tc{color:#8a909b}
+  .vp-c.sel .vp-line{display:none}
+  .vp-edit{display:none;flex-direction:column;gap:6px;margin-top:7px}
+  .vp-c.sel .vp-edit{display:flex}
+  .vp-cap{width:100%;font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink);background:#fcfcfd}
+  .vp-notes{width:100%;min-height:84px;font:inherit;font-size:13px;line-height:1.45;border:1px solid var(--line);border-radius:8px;padding:7px 8px;resize:vertical;color:var(--ink);background:#fcfcfd}
+  .vp-cap:focus,.vp-notes:focus{outline:2px solid #c9d8fb;border-color:var(--accent);background:#fff}
+  .vp-btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .vp-btns .rv button{padding:5px 8px;font-size:12px}
+  .vp-btns > button{padding:5px 8px;font-size:12px}
+  .vp-btns .vp-del{color:#d64545;margin-left:auto}
+  .vp-c .vp-hint{font-size:11px;color:var(--muted)}
   .vov{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.72);color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:4px 9px;border-radius:6px;pointer-events:none;letter-spacing:.02em}
   .vov b{color:#ffd54f;font-weight:600}
   .vmiss{position:absolute;inset:0;background:rgba(20,22,28,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;font-size:14px}
@@ -235,6 +280,7 @@
   .ed-vbtns button{flex:1;padding:8px 10px;font-size:13px}
   .ed-vbtns .ed-del{color:#d64545}
   .ed-vid[hidden]{display:none}
+  @media (max-width:1100px){.vmain{flex-wrap:wrap}.vpanel{width:100%;max-height:420px}}
   @media (max-width:900px){.vmain{flex-direction:column}.vclips{width:100%;flex-direction:row;overflow-x:auto;max-height:none}.vclip{min-width:200px}}
   @media print{header,.pick,#editor,#lightbox{display:none}}
 </style>
