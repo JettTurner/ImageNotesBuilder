@@ -3223,7 +3223,26 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   const cmp = { ok: null, reason: '', profile: '', last: { res: '720', q: 'medium' }, run: null, told: false };
   try { Object.assign(cmp.last, JSON.parse(localStorage.getItem(CKEY)) || {}); } catch (e) {}
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const until = async (cond, ctl) => { while (!cond()) { if (ctl && ctl.cancelled) throw new Error('cancelled'); await sleep(4); } };
+  const stopped = ctl => ctl && (ctl.error || (ctl.cancelled ? new Error('cancelled') : null));
+  const until = async (cond, ctl) => { while (!cond()) { const e = stopped(ctl); if (e) throw e; await sleep(4); } };
+  // Watchdog: every stage bumps a counter in ctl.stats and calls ctl.tick(); if nothing moves for STALL_MS the run is
+  // aborted (codecs closed, so any pending flush rejects) with diagnostics in the console instead of hanging forever.
+  const STALL_MS = 10000;
+  function armWatchdog(ctl, file) {
+    ctl.stats = { phase: 'start', bytesRead: 0, demuxedVideo: 0, demuxedAudio: 0, decoded: 0, fed: 0, encoded: 0, muxedAudio: 0, audioEncoded: 0 };
+    ctl.closers = []; ctl.last = Date.now();
+    ctl.tick = () => { ctl.last = Date.now(); };
+    ctl.abort = () => { for (const c of ctl.closers.splice(0)) { try { c(); } catch (e) {} } };
+    ctl.fail = err => { if (ctl.error) return; ctl.error = err; ctl.abort(); };
+    ctl.timer = setInterval(() => {
+      if (ctl.error || ctl.cancelled) return;
+      if (Date.now() - ctl.last < STALL_MS) return;
+      const d = Object.assign({ file: file.name, size: file.size, stalledFor: Math.round((Date.now() - ctl.last) / 1000) + ' s' }, ctl.stats, ctl.probe ? ctl.probe() : {});
+      console.error('compress: stalled, aborting. Diagnostics:', d);
+      ctl.fail(new Error(`no progress for ${Math.round(STALL_MS / 1000)} s while ${ctl.stats.phase}; details are in the browser console`));
+    }, 1000);
+  }
+  const disarmWatchdog = ctl => { clearInterval(ctl.timer); ctl.abort(); };
 
   // ---- capability check (async, at load) ----
   (async () => {
@@ -3273,7 +3292,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     const run = cmp.run; if (!run) return;
     const el = Date.now() - run.t0, rem = p > 0.02 ? el / p * (1 - p) : null;
     $('cmProgFill').style.width = Math.round(p * 100) + '%';
-    $('cmProgTxt').textContent = `${phase}… ${Math.round(p * 100)}% · ${fmtDur(el / 1000)} elapsed` + (rem != null ? ` · about ${fmtDur(rem / 1000)} left` : '');
+    $('cmProgTxt').textContent = `${phase}… ${Math.round(p * 100)}% · ${fmtDur(el / 1000)} elapsed` + (rem != null && p < 1 ? ` · about ${fmtDur(rem / 1000)} left` : '');
   }
   function cmpMode(mode) { // 'ask' | 'busy' | 'fail'
     $('cmProg').classList.toggle('show', mode === 'busy');
@@ -3301,14 +3320,14 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       cmp.run = null; cmpModal.classList.remove('open');
       const done = cq.resolve; cq.resolve = null; done(r);
     } catch (e) {
-      const cancelled = e.message === 'cancelled'; cmp.run = null;
+      const cancelled = e.message === 'cancelled' || (cmp.run && cmp.run.cancelled); cmp.run = null;
       if (cancelled) { cmpModal.classList.remove('open'); const done = cq.resolve; cq.resolve = null; done(null); return; }
       console.error(e); cmpMode('fail');
       $('cmMsg').textContent = `Compression failed (${e.message}). The original file is kept.`; $('cmMsg').className = 'warn';
     }
   }
   $('cmGo').addEventListener('click', cmpGo);
-  const cmpKeep = () => { if (cmp.run) { cmp.run.cancelled = true; $('cmProgTxt').textContent = 'Cancelling…'; return; } cmpModal.classList.remove('open'); const done = cq.resolve; cq.resolve = null; if (done) done(null); };
+  const cmpKeep = () => { if (cmp.run) { cmp.run.cancelled = true; $('cmProgTxt').textContent = 'Cancelling…'; if (cmp.run.abort) cmp.run.abort(); return; } cmpModal.classList.remove('open'); const done = cq.resolve; cq.resolve = null; if (done) done(null); };
   $('cmKeep').addEventListener('click', cmpKeep); $('cmClose').addEventListener('click', cmpKeep);
   document.addEventListener('keydown', e => { if (!cmpModal.classList.contains('open')) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); cmpKeep(); } }, true);
 
@@ -3328,6 +3347,12 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   // Returns {file, info:{res, w, h, size, origSize, origName, frames, audio}}.
   async function compressVideo(file, opt, ctl, onProgress) {
     const m = opt.meta, [W, H] = outSize(m.w, m.h, opt.res);
+    armWatchdog(ctl, file); const st = ctl.stats;
+    try { return await compressVideoRun(file, opt, ctl, onProgress, m, W, H, st); }
+    catch (e) { throw ctl.error || (ctl.cancelled ? new Error('cancelled') : e); }
+    finally { disarmWatchdog(ctl); }
+  }
+  async function compressVideoRun(file, opt, ctl, onProgress, m, W, H, st) {
     const isMp4 = /\.(mp4|m4v|mov)$/i.test(file.name) || /mp4|quicktime/.test(file.type || '');
     let src = null; // {fps, frames, pull(sink), audio:{kind:'aac', cfg, desc, samples?} | null}
     if (isMp4) { try { src = await openMp4(file, ctl); } catch (e) { console.warn('mp4 demux failed, stepping frames instead:', e.message); src = null; } }
@@ -3349,28 +3374,33 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     const muxer = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: W, height: H }, audio: audio || undefined, fastStart: 'in-memory', firstTimestampBehavior: 'cross-track-offset' });
     let failed = null; const fail = e => { if (!failed) failed = e instanceof Error ? e : new Error(String(e)); };
     let encoded = 0, fed = 0;
-    const enc = new VideoEncoder({ output: (chunk, meta) => { try { muxer.addVideoChunk(chunk, meta); encoded++; } catch (e) { fail(e); } }, error: fail });
-    enc.configure(vcfg);
+    const enc = new VideoEncoder({ output: (chunk, meta) => { try { muxer.addVideoChunk(chunk, meta); encoded++; st.encoded = encoded; ctl.tick(); } catch (e) { fail(e); } }, error: fail });
+    enc.configure(vcfg); ctl.closers.push(() => enc.close());
+    ctl.probe = () => ({ encodeQueueSize: enc.state === 'configured' ? enc.encodeQueueSize : enc.state, framesExpected: src.frames, ...(src.probe ? src.probe() : {}) });
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d', { alpha: false });
     const gop = Math.max(1, Math.round(fps * 2));
     const sink = {
       // source frame (VideoFrame or <video>) with its timestamp/duration in µs
       async frame(img, ts, dur) {
         if (failed) throw failed;
-        await until(() => enc.encodeQueueSize < 6, ctl);
+        await until(() => enc.state !== 'configured' || enc.encodeQueueSize < 6, ctl);
+        if (enc.state !== 'configured') throw stopped(ctl) || new Error('encoder closed'); // aborted by Cancel or the watchdog
         ctx.drawImage(img, 0, 0, W, H);
         const f = new VideoFrame(cv, { timestamp: Math.max(0, Math.round(ts)), duration: Math.max(0, Math.round(dur || 1e6 / fps)) });
         try { enc.encode(f, { keyFrame: fed % gop === 0 }); } finally { f.close(); }
-        fed++; if ((fed & 7) === 0) onProgress(fed / src.frames * 0.9, `Compressing frame ${fed} of ${src.frames}`);
+        fed++; st.fed = fed; ctl.tick(); if ((fed & 7) === 0 || fed >= src.frames) onProgress(Math.min(1, fed / src.frames), `Compressing frame ${fed} of ${src.frames}`);
       },
-      audio(data, type, ts, dur, meta) { if (audio) try { muxer.addAudioChunkRaw(data, type, Math.max(0, ts), dur, meta); } catch (e) { fail(e); } },
+      audio(data, type, ts, dur, meta) { if (audio) try { muxer.addAudioChunkRaw(data, type, Math.max(0, ts), dur, meta); st.muxedAudio++; ctl.tick(); } catch (e) { fail(e); } },
     };
     try {
-      await src.pull(sink, ctl);
-      await enc.flush();
+      st.phase = 'reading and decoding';
+      await src.pull(sink, ctl); // flushes the demuxer and the decoder before it returns
+      // every source frame is in: finish the encoder, then the audio, then the container
+      onProgress(1, 'Finishing'); st.phase = 'flushing the video encoder'; ctl.tick();
+      await enc.flush().catch(e => { throw stopped(ctl) || failed || e; });
       if (failed) throw failed;
-      if (src.reencode) { onProgress(0.92, 'Encoding audio'); await src.reencode.run((chunk, meta) => { try { muxer.addAudioChunk(chunk, meta); } catch (e) { fail(e); } }, ctl); if (failed) throw failed; }
-      onProgress(0.97, 'Writing file');
+      if (src.reencode) { st.phase = 'encoding audio'; ctl.tick(); onProgress(1, 'Finishing (encoding audio)'); await src.reencode.run((chunk, meta) => { try { muxer.addAudioChunk(chunk, meta); st.audioEncoded++; ctl.tick(); } catch (e) { fail(e); } }, ctl); if (failed) throw failed; }
+      st.phase = 'writing the file'; ctl.tick(); onProgress(1, 'Finishing (writing file)');
       muxer.finalize();
     } finally {
       try { enc.close(); } catch (e) {}
@@ -3394,7 +3424,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     mp4.onReady = i => { info = i; };
     // find moov: feed until onReady (mp4box skips the mdat payload, so a moov at the end is reached quickly)
     let pos = 0;
-    while (!info && !readyErr && pos < file.size) { if (ctl.cancelled) throw new Error('cancelled'); const b = await readSlice(pos, CH); const nx = mp4.appendBuffer(b); pos = typeof nx === 'number' && nx > pos ? nx : pos + b.byteLength; }
+    while (!info && !readyErr && pos < file.size) { const se = stopped(ctl); if (se) throw se; const b = await readSlice(pos, CH); const nx = mp4.appendBuffer(b); pos = typeof nx === 'number' && nx > pos ? nx : pos + b.byteLength; ctl.stats.bytesRead = pos; ctl.tick(); }
     if (readyErr) throw readyErr; if (!info) throw new Error('no moov');
     const vt = (info.videoTracks || [])[0]; if (!vt) throw new Error('no video track');
     const at = (info.audioTracks || [])[0];
@@ -3421,38 +3451,47 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     mp4.setExtractionOptions(vt.id, 'v', { nbSamples: 60 });
     if (audio && audio.kind === 'aac') mp4.setExtractionOptions(audio.id, 'a', { nbSamples: 120 });
     // keep our own reference to the bytes; releaseUsedSamples lets mp4box drop its copy and the read buffers behind it
-    mp4.onSamples = (id, user, samples) => { for (const s of samples) q.push({ user, s: { data: s.data, cts: s.cts, duration: s.duration, timescale: s.timescale, is_sync: s.is_sync } }); mp4.releaseUsedSamples(id, samples[samples.length - 1].number + 1); };
+    mp4.onSamples = (id, user, samples) => { for (const s of samples) q.push({ user, s: { data: s.data, cts: s.cts, duration: s.duration, timescale: s.timescale, is_sync: s.is_sync } }); if (user === 'a') ctl.stats.demuxedAudio += samples.length; else ctl.stats.demuxedVideo += samples.length; ctl.tick(); mp4.releaseUsedSamples(id, samples[samples.length - 1].number + 1); };
     mp4.start();
     const sk = mp4.seek(0, true); pos = sk && typeof sk.offset === 'number' ? sk.offset : 0;
+    let dec = null, pend = [];
     return {
       fps, frames, audio,
+      probe: () => ({ bytesRead: pos, fileSize: file.size, fedAll, queued: q.length, pendingDecoded: pend.length, decodeQueueSize: dec ? (dec.state === 'configured' ? dec.decodeQueueSize : dec.state) : 'none', delivered, adelivered }),
       async pull(sink, ctl) {
-        let decErr = null; const pend = [];
-        const dec = new VideoDecoder({ output: f => pend.push(f), error: e => { decErr = e; } });
-        dec.configure(dcfg);
+        let decErr = null;
+        dec = new VideoDecoder({ output: f => { pend.push(f); ctl.stats.decoded++; ctl.tick(); }, error: e => { decErr = e; } });
+        dec.configure(dcfg); ctl.closers.push(() => dec.close());
         let audioMeta = { decoderConfig: { codec: audio && audio.codec, sampleRate: audio && audio.sampleRate, numberOfChannels: audio && audio.channels, description: audio && audio.asc } };
         const drain = async () => { while (pend.length) { const f = pend.shift(); try { await sink.frame(f, f.timestamp, f.duration); } finally { f.close(); } delivered++; } };
         const feeder = (async () => {
           while (pos < file.size) {
             await until(() => q.length < 400, ctl);
-            const b = await readSlice(pos, CH); const nx = mp4.appendBuffer(b); pos = typeof nx === 'number' && nx > pos ? nx : pos + b.byteLength;
+            const b = await readSlice(pos, CH); const nx = mp4.appendBuffer(b); pos = typeof nx === 'number' && nx > pos ? nx : pos + b.byteLength; ctl.stats.bytesRead = pos; ctl.tick();
           }
-          mp4.flush(); fedAll = true;
+          mp4.flush(); fedAll = true; // delivers the last partial sample batches
         })();
         let feederErr = null; feeder.catch(e => { feederErr = e; });
         try {
         while (true) {
-          if (ctl.cancelled) throw new Error('cancelled');
+          { const se = stopped(ctl); if (se) throw se; }
           if (decErr) throw decErr; if (feederErr) throw feederErr;
           if (!q.length) { await drain(); if (fedAll) break; await sleep(4); continue; }
           const { user, s } = q.shift();
           if (user === 'a') { const ats = (s.cts - aOff) * 1e6 / s.timescale; if (ats < 0) continue; /* priming sample before the start */ sink.audio(s.data, s.is_sync ? 'key' : 'delta', ats, s.duration * 1e6 / s.timescale, audioMeta); audioMeta = undefined; adelivered++; continue; }
-          await until(() => dec.decodeQueueSize < 10, ctl);
+          // Gate on the decoder queue, but keep draining its output while waiting: hardware decoders stop producing
+          // once the caller holds a handful of unclosed frames, so holding them while waiting would deadlock.
+          while (dec.state === 'configured' && dec.decodeQueueSize >= 10) { await until(() => dec.state !== 'configured' || dec.decodeQueueSize < 10 || pend.length, ctl); await drain(); }
+          if (dec.state !== 'configured') throw stopped(ctl) || decErr || new Error('decoder closed');
           dec.decode(new EncodedVideoChunk({ type: s.is_sync ? 'key' : 'delta', timestamp: Math.max(0, (s.cts - vOff) * 1e6 / s.timescale), duration: s.duration * 1e6 / s.timescale, data: s.data }));
           await drain();
         }
-        await dec.flush().catch(e => { if (!decErr) decErr = e; });
-        await drain(); if (decErr) throw decErr;
+        // end of stream: flush the decoder, draining its output the whole time (the reorder delay and anything still
+        // queued come out here; with a small output pool the flush itself cannot complete unless frames are closed)
+        let flushed = false;
+        dec.flush().then(() => { flushed = true; }, e => { flushed = true; if (!decErr) decErr = e; });
+        while (!flushed) { await drain(); { const se = stopped(ctl); if (se) throw se; } await sleep(4); }
+        await drain(); if (decErr && !ctl.cancelled && !ctl.error) throw decErr; { const se = stopped(ctl); if (se) throw se; }
         } finally { for (const f of pend) { try { f.close(); } catch (e) {} } pend.length = 0; try { dec.close(); } catch (e) {} }
         if (delivered !== frames) console.warn(`decoded ${delivered} of ${frames} frames`);
         this.frames = Math.max(1, delivered);
@@ -3471,8 +3510,8 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       fps, frames, audio: undefined, // unknown: try to re-encode, drop if it fails
       async pull(sink, ctl) {
         for (let f = 0; f < frames; f++) {
-          if (ctl.cancelled) throw new Error('cancelled');
-          await seekTo(v, timeOfFrame(f, fps));
+          { const se = stopped(ctl); if (se) throw se; }
+          await seekTo(v, timeOfFrame(f, fps)); ctl.tick();
           await sink.frame(v, f * 1e6 / fps, 1e6 / fps);
         }
       },
@@ -3496,17 +3535,18 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     return {
       muxCfg, note,
       async run(out, ctl) {
-        let err = null; const enc = new AudioEncoder({ output: out, error: e => { err = e; } }); enc.configure(cfg);
+        let err = null; const enc = new AudioEncoder({ output: out, error: e => { err = e; } }); enc.configure(cfg); ctl.closers.push(() => enc.close());
         const N = 4096, planes = []; for (let c = 0; c < ch; c++) planes.push(buf.getChannelData(c));
         for (let i = 0; i < buf.length; i += N) {
-          if (ctl.cancelled) throw new Error('cancelled'); if (err) throw err;
+          { const se = stopped(ctl); if (se) throw se; } if (err) throw err;
           const n = Math.min(N, buf.length - i), data = new Float32Array(n * ch);
           for (let c = 0; c < ch; c++) data.set(planes[c].subarray(i, i + n), c * n);
           const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i / sr * 1e6), data });
-          await until(() => enc.encodeQueueSize < 8, ctl);
+          await until(() => enc.state !== 'configured' || enc.encodeQueueSize < 8, ctl);
+          if (enc.state !== 'configured') { ad.close(); throw stopped(ctl) || err || new Error('audio encoder closed'); }
           try { enc.encode(ad); } finally { ad.close(); }
         }
-        await enc.flush(); if (err) throw err; try { enc.close(); } catch (e) {}
+        await enc.flush().catch(e => { throw stopped(ctl) || err || e; }); if (err) throw err; try { enc.close(); } catch (e) {}
       },
     };
   }
