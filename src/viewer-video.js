@@ -165,13 +165,31 @@
     const ph = tl.querySelector('.vph');
     const paintPlayhead = () => { ph.style.left = `calc(${(P.cur + 0.5) / it.frames * 100}% - 1px)`; };
     const strip = new Image(); strip.draggable = false; if (it.strip && it.strip.src) strip.src = it.strip.src;
+    // One strip segment per clip (cut to cut), clipped to its x-range so no tile crosses a cut. Tiles come from inside the
+    // clip's own time range (skipping ~2 frames after the cut); clips shorter than the sprite step use the clip thumbnail.
+    const thumbImgs = new Map();
+    const thumbImg = src => { if (!src) return null; let im = thumbImgs.get(src); if (!im) { im = new Image(); im.draggable = false; im.onload = drawStrip; im.src = src; thumbImgs.set(src, im); } return im.complete && im.naturalWidth ? im : null; };
     function drawStrip() {
       const w = tl.clientWidth, h = tl.clientHeight; if (!w) return;
       const dpr = window.devicePixelRatio || 1; tcv.width = Math.round(w * dpr); tcv.height = Math.round(h * dpr);
       const ctx = tcv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#dfe3ea'; ctx.fillRect(0, 0, w, h);
       const s = it.strip; if (!s || !strip.complete || !strip.naturalWidth) return;
-      const tw = Math.max(24, h * s.tw / s.th), count = Math.ceil(w / tw);
-      for (let k = 0; k < count; k++) { const idx = Math.min(s.n - 1, Math.floor((k + 0.5) / count * s.n)); ctx.drawImage(strip, (idx % s.cols) * s.tw, Math.floor(idx / s.cols) * s.th, s.tw, s.th, k * tw, 0, tw, h); }
+      const natW = Math.max(24, h * s.tw / s.th), mg = 0.2, fps = +it.fps || 30, clips = (it.clips && it.clips.length) ? it.clips : [{ f: 0, thumb: null }];
+      clips.forEach((c, gi) => {
+        const f1 = gi + 1 < clips.length ? clips[gi + 1].f : it.frames, x0 = c.f / it.frames * w, x1 = f1 / it.frames * w, t0 = c.f / fps, t1 = f1 / fps, sw = x1 - x0;
+        if (sw <= 0) return;
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, sw, h); ctx.clip();
+        const n = Math.max(1, Math.round(sw / natW)), tileW = sw / n;
+        const kLo = Math.ceil((t0 + 2 / fps) / s.step - 1e-6), kHi = Math.min(s.n - 1, Math.floor((t1 - mg) / s.step));
+        const useThumb = kLo > kHi || kLo >= s.n, th = useThumb ? thumbImg(c.thumb) : null;
+        for (let i = 0; i < n; i++) {
+          const x = x0 + i * tileW;
+          if (useThumb) { if (th) ctx.drawImage(th, 0, 0, th.naturalWidth, th.naturalHeight, x, 0, tileW, h); else { ctx.fillStyle = '#9aa3b2'; ctx.fillRect(x, 0, tileW, h); } }
+          else { const tc = t0 + (i + 0.5) * (t1 - t0) / n, k = Math.max(kLo, Math.min(kHi, Math.round(tc / s.step))); ctx.drawImage(strip, (k % s.cols) * s.tw, Math.floor(k / s.cols) * s.th, s.tw, s.th, x, 0, tileW, h); }
+        }
+        ctx.restore();
+        if (gi) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x0 - 1, 0, 1, h); }
+      });
     }
     strip.onload = drawStrip;
     if (window.ResizeObserver) new ResizeObserver(drawStrip).observe(tl); else window.addEventListener('resize', drawStrip);

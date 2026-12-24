@@ -5,7 +5,14 @@
   const isVideoFile = f => (f.type || '').startsWith('video/') || /\.(mp4|m4v|webm|mov|mkv|ogv)$/i.test(f.name);
   const EMBED_MAX = 300 * 1024 * 1024;
   const FPS_PRESETS = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
-  const vel = (() => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; return v; })();
+  // The work element lives in the document (tiny, off to the side, never display:none): a detached video element has no
+  // rendering pipeline, so after a seek its 'seeked' fires before the new frame is presented and drawImage can copy the
+  // frame from the *previous* seek. That is what made every clip thumbnail show the previous clip with hardware decoding.
+  const vel = (() => {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+    v.style.cssText = 'position:fixed;left:-9999px;top:0;width:4px;height:4px;pointer-events:none;';
+    (document.body || document.documentElement).appendChild(v); return v;
+  })();
   const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
   const pad2 = n => String(n).padStart(2, '0');
   const tcFmt = (frames, fps) => {
@@ -28,10 +35,26 @@
     el.addEventListener(ev, ok); el.addEventListener('error', bad);
     if (ms) t = setTimeout(bad, ms);
   });
-  async function seekTo(v, t) {
+  // Seeks and resolves only once the frame at t has actually been presented (requestVideoFrameCallback), so a following
+  // drawImage gets that frame and not a stale one. `fps` sets how far a presented frame may sit from t before it counts
+  // as stale (the previous position); without rVFC, or if no frame shows up in time, it falls back to 'seeked' alone.
+  const nextFrame = (v, ms) => new Promise(res => {
+    let h = 0; const to = setTimeout(() => { if (h) v.cancelVideoFrameCallback(h); res(null); }, ms);
+    h = v.requestVideoFrameCallback((now, meta) => { clearTimeout(to); res(meta); });
+  });
+  let rvfcMisses = 0; // browsers that never report presented frames for the hidden element: stop waiting after a few misses
+  async function seekTo(v, t, fps) {
     t = Math.max(0, Math.min(t, (v.duration || t) - 0.0005));
     if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return;
+    const fr = 1 / (fps > 0 ? fps : 25);
+    const presented = hasRVFC && rvfcMisses < 4 ? nextFrame(v, 800) : null;
     v.currentTime = t; await once(v, 'seeked', 8000);
+    if (!presented) return;
+    // the frame shown for time t starts at most one frame before t; anything earlier (or later) is a leftover
+    const fresh = m => m && m.mediaTime > t - 1.25 * fr && m.mediaTime < t + 0.75 * fr;
+    let m = await presented;
+    if (!m) { rvfcMisses++; return; } rvfcMisses = 0;
+    for (let i = 0; m && !fresh(m) && i < 3; i++) m = await nextFrame(v, 400);
   }
   function grab(v, w, h, fmt, q) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -114,7 +137,7 @@
     const samples = []; const cand = []; const recent = [];
     let prev = null; let k = 0;
     for (let f = 0; f < total; f += step) {
-      await seekTo(v, timeOfFrame(f, fps));
+      await seekTo(v, timeOfFrame(f, fps), fps);
       while (sidx < n && timeOfFrame(f, fps) >= nextS - 1e-6) { sctx.drawImage(v, (sidx % cols) * tw, Math.floor(sidx / cols) * th, tw, th); sidx++; nextS = sidx * sstep; }
       if (detect) {
         const sig = frameSig(v);
@@ -132,7 +155,7 @@
     const strip = { src: sc.toDataURL('image/jpeg', 0.7), n, cols, tw, th, step: sstep };
     const cuts = [];
     if (detect) {
-      const sigAt = async f => { await seekTo(v, timeOfFrame(f, fps)); return frameSig(v); };
+      const sigAt = async f => { await seekTo(v, timeOfFrame(f, fps), fps); return frameSig(v); };
       for (let c = 0; c < cand.length; c++) {
         onProgress(0.75 + 0.25 * c / cand.length, 'Locating cuts');
         let { a, b } = cand[c];
@@ -151,9 +174,11 @@
     onProgress(1, 'Done');
     return { cuts: out.map(f => f / fps), strip };
   }
-  async function clipThumb(it, t) {
+  // Thumbnail for the clip starting at t: 3 frames in (past any fade/flash on the cut), but never past the clip's last frame.
+  async function clipThumb(it, t, tEnd) {
     const v = vel; if (v.src !== it.url) { v.src = it.url; await once(v, 'loadeddata', 20000); }
-    await seekTo(v, Math.min(it.duration - 0.05, t + 3 / it.fps));
+    const fps = it.fps, f0 = frameOf(t, fps), fLast = Math.max(f0, Math.ceil((tEnd != null ? tEnd : it.duration) * fps - 0.01) - 1);
+    await seekTo(v, Math.min(it.duration - 0.02, timeOfFrame(Math.min(f0 + 3, fLast), fps)), fps);
     return grab(v, 160, Math.round(160 * it.h / it.w), 'image/jpeg', 0.75);
   }
   // clips are stored as times; names/thumbs ride along
@@ -163,7 +188,7 @@
     const clips = [];
     for (const t of list) { if (clips.length && t - clips[clips.length - 1].t < 1e-3) continue; const o = old.get(t.toFixed(3)); clips.push(o || { t, name: '', thumb: null }); }
     it.clips = clips;
-    for (const c of clips) if (!c.thumb) c.thumb = await clipThumb(it, c.t);
+    for (let i = 0; i < clips.length; i++) if (!clips[i].thumb) clips[i].thumb = await clipThumb(it, clips[i].t, i + 1 < clips.length ? clips[i + 1].t : it.duration);
   }
 
   // ---- Video settings dialog ----
@@ -219,6 +244,37 @@
   vScrub.addEventListener('pointermove', e => { if (scrubbing) scrubAt(e, false); else showScrubHover(e); });
   ['pointerup', 'pointercancel'].forEach(ev => vScrub.addEventListener(ev, e => { if (!scrubbing) return; scrubbing = false; if (ev === 'pointerup') scrubAt(e, true); }));
   vScrub.addEventListener('pointerleave', () => { if (!scrubbing) vHover.classList.remove('show'); });
+  // Draws the sprite strip per clip segment (cut to cut), clipped to the segment, so no tile crosses a cut line.
+  // segs: [{x0,x1,t0,t1,thumb}] in CSS px / seconds. Tiles inside a segment are sampled from that clip's own time range
+  // (skipping the first ~2 frames after the cut); clips shorter than the sprite step use the clip thumbnail instead.
+  const thumbImgs = new Map();
+  function thumbImg(src, redraw) {
+    if (!src) return null; let im = thumbImgs.get(src);
+    if (!im) { im = new Image(); im.onload = redraw; im.src = src; thumbImgs.set(src, im); }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  function drawSegments(ctx, H, s, img, segs, fps, redraw) {
+    const natW = Math.max(12, H * s.tw / s.th), mg = 0.2;
+    segs.forEach((g, gi) => {
+      const w = g.x1 - g.x0; if (w <= 0) return;
+      ctx.save(); ctx.beginPath(); ctx.rect(g.x0, 0, w, H); ctx.clip();
+      const n = Math.max(1, Math.round(w / natW)), tileW = w / n;
+      const kLo = Math.ceil((g.t0 + 2 / fps) / s.step - 1e-6), kHi = Math.min(s.n - 1, Math.floor((g.t1 - mg) / s.step));
+      const useThumb = kLo > kHi || kLo >= s.n, th = useThumb ? thumbImg(g.thumb, redraw) : null;
+      for (let i = 0; i < n; i++) {
+        const x = g.x0 + i * tileW;
+        if (useThumb) {
+          if (th) ctx.drawImage(th, 0, 0, th.naturalWidth, th.naturalHeight, x, 0, tileW, H);
+          else { ctx.fillStyle = '#9aa3b2'; ctx.fillRect(x, 0, tileW, H); }
+        } else {
+          const tc = g.t0 + (i + 0.5) * (g.t1 - g.t0) / n, k = Math.max(kLo, Math.min(kHi, Math.round(tc / s.step)));
+          ctx.drawImage(img, (k % s.cols) * s.tw, Math.floor(k / s.cols) * s.th, s.tw, s.th, x, 0, tileW, H);
+        }
+      }
+      ctx.restore();
+      if (gi) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(g.x0 - 1, 0, 1, H); }
+    });
+  }
   function drawScrub() {
     const cv = $('vScrubCv'), it = vm.it; if (!it) return;
     const W = vScrub.clientWidth || 600, H = vScrub.clientHeight || 58; cv.width = W * (devicePixelRatio || 1); cv.height = H * (devicePixelRatio || 1);
@@ -227,8 +283,9 @@
     const s = it.strip; if (!s) return;
     const img = vm.stripImg; if (!img || img.dataset.src !== s.src) { const im = new Image(); im.onload = drawScrub; im.src = s.src; im.dataset.src = s.src; vm.stripImg = im; return; }
     if (!img.complete) return;
-    const tw = Math.round(H * s.tw / s.th), count = Math.ceil(W / tw);
-    for (let i = 0; i < count; i++) { const k = Math.min(s.n - 1, Math.floor(i / count * s.n)); ctx.drawImage(img, (k % s.cols) * s.tw, Math.floor(k / s.cols) * s.th, s.tw, s.th, i * tw, 0, tw, H); }
+    const fps = vmFps() || it.fps, clips = it.clips.length ? it.clips : [{ t: 0, thumb: null }];
+    const segs = clips.map((c, i) => { const t1 = i + 1 < clips.length ? clips[i + 1].t : it.duration; return { x0: c.t / it.duration * W, x1: t1 / it.duration * W, t0: c.t, t1, thumb: c.thumb }; });
+    drawSegments(ctx, H, s, img, segs, fps, drawScrub);
     drawCutLines();
   }
   // white cut lines on the scrub bar; clicking one jumps to that cut
