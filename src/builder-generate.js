@@ -76,7 +76,9 @@
     };
     const json = JSON.stringify(data).replace(/</g, '\\u003c');
     // assemble as parts (the embedded videos can be hundreds of MB; never build one giant string)
-    const [head, rest] = viewerTemplate().split('__DOC_DATA__');
+    // the file's id (keys its remembered theme in localStorage) and the builder's current theme as the file's default
+    const [head0, rest] = viewerTemplate().split('__DOC_DATA__');
+    const head = head0.replace('<html lang="en" data-theme-pref="system">', `<html lang="en" data-doc="${data.id}" data-theme-pref="${THEME.pref}">`);
     const vi = rest.indexOf('<!--VIDEOS-->');
     const parts = vi >= 0 ? [head, json, rest.slice(0, vi), ...vparts, rest.slice(vi)] : [head, json, rest];
     const name = fileBase(title) + '.html';

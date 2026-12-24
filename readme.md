@@ -23,7 +23,7 @@ There is nothing to install and no server. Everything runs in your browser, offl
 5. Click **Generate review HTML**. This downloads a single `.html` file with every image inside it. (Or click **Export photo gallery** for a plain themed gallery instead; see [Photo gallery export](#photo-gallery-export).)
 6. Open that file to write notes, mark up and review the images and videos, then click **Export to PDF**.
 
-To see a finished result, open the samples in [`example/`](example/): a six-photo site visit with sections, markup and review status, plus the PDF it exported, and [`video_review_example.html`](example/video_review_example.html), a short embedded video with three photos and a comment of each type, plus the PDF it exported ([`video_review_example.pdf`](example/video_review_example.pdf)).
+To see a finished result, open the samples in [`example/`](example/): a six-photo site visit with sections, markup and review status, plus the PDF it exported, and [`video_review_example.html`](example/video_review_example.html), a short embedded video with three photos and a comment of each type, plus the PDF it exported ([`video_review_example.pdf`](example/video_review_example.pdf)) and the same export in the dark PDF theme ([`video_review_example_dark.pdf`](example/video_review_example_dark.pdf)).
 
 ## How it works
 
@@ -83,7 +83,7 @@ When you add a video, the builder offers to shrink it before doing anything else
 
 Video settings opens for each video after it is loaded (and after compression, if you chose it). Click **Confirm settings** when you are done, or **Cancel** / **Esc** to go back without saving the settings.
 
-- **Preview.** The video is shown at its real aspect ratio, letterboxed when needed, with a **timecode · frame · seconds** overlay.
+- **Preview.** The video is shown at its real aspect ratio, letterboxed when needed, with a **timecode · frame** overlay.
 - **Scrub bar.** Under the preview is a filmstrip of the whole video. Click or drag on it to move through the video; hover to see the timecode and frame number at that point. White lines mark the cuts; click a line to jump to that cut. The thumbnails are drawn clip by clip: each clip (from one cut to the next) shows only its own frames, fitted to its width, so no thumbnail ever runs across a cut. A clip narrower than one thumbnail gets a single squeezed frame.
 - **Buttons:** **Play**, **◀◀ 1 s**, **◀ 1 frame**, **1 frame ▶**, **1 s ▶▶**, **|◀ Cut**, **Cut ▶|** and **＋ Add cut at this frame**. The keyboard shortcuts are in the [table below](#keyboard-shortcuts).
 - **Frame rate.** Estimated by playing about a second of the video, then shown in the drop-down (23.976, 24, 25, 29.97, 30, 50, 59.94, 60 or a custom value). Check it against the source, because frame numbers and timecodes depend on it. If you change it after the cuts were scanned, a warning asks you to **Rescan**.
@@ -102,7 +102,7 @@ Video settings opens for each video after it is loaded (and after compression, i
 In the review file a video is a player block: a **clip outliner** on the left, the picture in the middle with its timeline and controls, and a **comment panel** on the right. The outliner and the panel run the full height of the player column and scroll on their own; on narrow windows they stack under the picture.
 
 - **Outliner.** Every clip with its thumbnail, timecodes, frame count and comment count. Click a clip to jump to its first frame; the clip at the playhead is highlighted.
-- **Picture and overlay.** The frame is shown with a **timecode · frame · seconds · clip** overlay. Stepping is frame-accurate at the frame rate confirmed in the builder.
+- **Picture and overlay.** The frame is shown with a **timecode · frame · clip** overlay. Stepping is frame-accurate at the frame rate confirmed in the builder.
 - **Timeline.** A filmstrip of thumbnails drawn clip by clip between the white cut lines, so each clip shows only its own frames and nothing crosses a cut. A coloured dot marks every frame comment (grey, green or red by status) and a bar every range comment. Hover to see the frame, or the comment's marked-up still, before you click; click or drag to scrub.
 - **Controls:** Play, −1 f, +1 f, −1 s, +1 s, Prev comment, Next comment, Prev cut, Next cut, **In**, **Out**, Clear (In/Out), **Draw**, and the **Show markup while playing** checkbox.
 - **Drawing on the video.** Click **Draw** (or press **D**) and draw straight over the picture with the pen, highlighter, arrow or box, in six colours and three sizes, with undo, redo and clear. Strokes go to the comment at this frame; if there is none, a frame comment is created for you (a range comment when In and Out are set). Click **Stop drawing** (the same button) or press **D** or **Esc** to finish. Markup is stored in video pixels, so it lines up at any window size, and the marked-up still used by the cards and the PDF is captured automatically.
@@ -116,6 +116,21 @@ In the review file a video is a player block: a **clip outliner** on the left, t
 <p align="center">
   <img src="shots/video_comment_editor.png" width="1100" alt="A range comment open for editing in the comment panel, with an arrow drawn over the video">
 </p>
+
+## Themes
+
+<p align="center">
+  <img src="shots/theme_dark_review.png" width="1100" alt="The review file in the dark theme: video player, timeline, comment panel and drawing toolbar">
+</p>
+
+Every part has a light and a dark theme:
+
+- **Builder:** the **Light / Dark / System** control in the header. *System* (the default) follows your operating system setting. The choice is remembered in this browser, and new review files start with the theme chosen here.
+- **Review file:** the same **Theme** control in its header, remembered per file in the browser. Cards, the editor, the lightbox, the video player, the timeline, the comment panel and the drawing toolbar all follow it. Markup keeps the colours it was drawn in, approved stays green and disapproved stays red, and video frames keep their black letterboxing.
+- **Photo gallery:** the export dialog has a **Light / dark** block: pick the base, and optionally add a **Light / dark switch** to the gallery itself. Your own theme colours are kept; the switch adds the matching other version with the same accent.
+- **PDF:** the **Light theme (prints better) / Dark theme** choice next to the page size. Light is the default. The dark PDF has dark pages with light text on every page: photo pages, section pages, video contact sheets and per-comment pages. Images and markup are unchanged. A sample is in [`example/video_review_example_dark.pdf`](example/video_review_example_dark.pdf); its file name ends in `_dark`.
+
+The colours live in one place in each file (CSS variables under `[data-theme]`), and the theme is applied before the first paint, so there is no flash on load.
 
 ## PDF export
 
@@ -157,6 +172,7 @@ In the review file a video is a player block: a **clip outliner** on the left, t
 | Export to PDF | Generated file | One image per page, with optional section title pages; for videos a continuous contact sheet of all comments and a page per comment |
 | Export timestamp | Generated file | The export date and time (local) on the first page, in every footer and in the PDF metadata |
 | Photo gallery export | Builder | A second, themed standalone gallery file with a lightbox and no review features |
+| Light / dark theme | Builder, generated file, gallery and PDF | Light / Dark / System in the builder and review file headers, remembered in the browser; a light/dark base and optional switch for the gallery; Light or Dark pages for the PDF (Light prints better) |
 
 ### Image settings
 
@@ -231,6 +247,7 @@ Next to **Generate review HTML** there is a second export, **Export photo galler
 - **Theme colours:** background, card, text and accent, each with a colour picker and a hex field. Presets (Light, Dark, Warm paper, Slate, Forest, Mono) fill the pickers in one click, and a warning appears if the text colour is hard to read on the background.
 - **Live preview** of the gallery using your uploaded thumbnails, updating as you change colours or options.
 - **Options:** gallery title (defaults to the document title), grid columns (auto, 2, 3 or 4), filenames as captions on/off, and section headings on/off using the builder's sections and numbering.
+- **Light / dark:** the base of your colours (switching it swaps them for the matching light or dark version with the same accent), and an optional **Light / dark switch** button in the gallery, remembered per gallery in the browser.
 - **Export** downloads `<title>_gallery.html`. The images are compressed with the same format, quality and max size settings as the review file, and the same size estimate is shown. Your last theme and options are remembered in the browser.
 
 The gallery file has a title header, optional section headings with jump links, a responsive grid, and a full-screen lightbox: click an image, then use the arrows, ← / → / Home / End, or swipe; Esc, ✕ or clicking the backdrop closes it. There is no drag-and-drop and nothing to edit, so it's safe to send as-is. A sample is in [`example/14_Harbor_Lane_gallery.html`](example/14_Harbor_Lane_gallery.html).
@@ -242,6 +259,7 @@ The gallery file has a title header, optional section headings with jump links, 
 - Drag-and-drop reordering in the builder needs a mouse or trackpad. On touch screens, use the ← → buttons.
 - The leave-page warning is the browser's own "Leave site?" box; its wording can't be changed.
 - Large batches at original size make large files. Use the max size and quality settings to keep them easy to share.
+- **Themes.** Light, Dark and System (including a live change of the system setting) were checked in Chromium; Firefox and Safari were not. The dark PDF was checked by rendering every page; the print result of a dark PDF on paper was not.
 - **Browsers.** The video workflow (frame stepping, cut detection, compression, in-player drawing, PDF export) was checked in Chrome (Playwright Chromium). Firefox and Safari were not checked, and compression is not available there.
 - **Variable frame rate.** Frame stepping relies on the browser's decoder and the frame rate you confirmed. Variable-frame-rate recordings (many phones) can be off by a frame.
 - **HEVC and other codecs.** MOV, ProRes and most HEVC files are skipped at load with a note ("can't play in this browser") unless the browser can decode them; HEVC sources were not tested, and they compress only if the browser can decode them. Export such files as MP4 (H.264) or WebM first.
@@ -281,6 +299,14 @@ Full-size screenshots are in [`shots/`](shots/). The video ones:
 | [`video_pdf_contact.png`](shots/video_pdf_contact.png) | The contact sheet in the PDF |
 | [`video_pdf_page.png`](shots/video_pdf_page.png) | A per-comment detail page in the PDF |
 
+The dark theme:
+
+| File | Shows |
+|---|---|
+| [`theme_dark_builder.png`](shots/theme_dark_builder.png) | The builder in the dark theme |
+| [`theme_dark_review.png`](shots/theme_dark_review.png) | The review file in the dark theme, with the video player, comments and the drawing toolbar |
+| [`theme_dark_pdf.png`](shots/theme_dark_pdf.png) | The first page of a dark PDF export (the video contact sheet) |
+
 ## Building and repository layout
 
 The builder is assembled from the parts in `src/` by `build.js`. Edit the files in `src/`, then run:
@@ -297,6 +323,7 @@ build.js                     assembles image_notes_builder.html from the parts i
 src/                         the source, one file per part:
   builder.html                 builder page markup and CSS (including the Video settings and compress dialogs)
   builder-core.js              builder state, selection, settings, size estimate
+  theme.js                     Light / Dark / System: applies [data-theme], the header control, localStorage and the system setting (builder and review file)
   builder-upload.js            drop zone, file picker, image decoding, adding photos and videos
   builder-tiles.js             tiles, numbering, sections, drag-reorder, unsaved warning
   builder-generate.js          encoding and writing the review file
@@ -315,7 +342,7 @@ src/                         the source, one file per part:
   vendor/jspdf.umd.min.js      jsPDF 2.5.1 (MIT), inlined into the review file
   vendor/mp4box.all.min.js     mp4box.js 0.5.4 (BSD-3-Clause), MP4 demuxer for compression, inlined into the builder
   vendor/mp4-muxer.js          mp4-muxer 5.2.2 (MIT), MP4 writer for compression, inlined into the builder
-example/                     a sample generated report, its exported PDF, a sample photo gallery and a sample video review with its PDF
+example/                     a sample generated report, its exported PDF, a sample photo gallery (with the light/dark switch) and a sample video review with its light and dark PDFs
 cc0_photos/                  public-domain photos used for the sample and screenshots
 readme_assets/               images used in this readme (sources in readme_assets/src/)
 shots/                       full-size screenshots of the builder, review file, PDF and gallery

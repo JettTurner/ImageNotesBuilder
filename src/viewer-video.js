@@ -101,7 +101,7 @@
     } else if (it.sidecar) useUrl(encodeURI(it.sidecar));
     v.poster = it.poster || '';
 
-    // -- overlay: timecode · frame · seconds, refreshed per presented frame when the browser supports it
+    // -- overlay: timecode · frame · clip, refreshed per presented frame when the browser supports it
     const setFrame = f => { P.cur = f; paintOverlay(); paintPlayhead(); syncClips(); P.paintMarkup(); P.syncAt(); };
     // While a keyboard seek is pending, frames and 'seeked' events from older seeks must not move the counter
     // backwards (holding the arrow key fires seeks faster than the decoder lands them).
@@ -109,7 +109,7 @@
     const fromMedia = t => { if (P.pending !== null) { if (Math.abs(t - P.pending) > 0.5 / it.fps) return; P.pending = null; } setFrame(frameAt(it, t)); };
     function paintOverlay() {
       const f = P.cur;
-      ov.innerHTML = `<b>${tcOf(it, f)}</b> · frame ${f} · ${(f / it.fps).toFixed(2)} s · ${clipName(it, clipIndex(it, f))}${P.inF !== null || P.outF !== null ? ` · in ${P.inF === null ? '–' : P.inF} out ${P.outF === null ? '–' : P.outF}` : ''}`;
+      ov.innerHTML = `<b>${tcOf(it, f)}</b> · frame ${f} · ${clipName(it, clipIndex(it, f))}${P.inF !== null || P.outF !== null ? ` · in ${P.inF === null ? '–' : P.inF} out ${P.outF === null ? '–' : P.outF}` : ''}`;
     }
     if (v.requestVideoFrameCallback) {
       const loop = (now, md) => { fromMedia(md.mediaTime); v.requestVideoFrameCallback(loop); };
@@ -172,7 +172,7 @@
     function drawStrip() {
       const w = tl.clientWidth, h = tl.clientHeight; if (!w) return;
       const dpr = window.devicePixelRatio || 1; tcv.width = Math.round(w * dpr); tcv.height = Math.round(h * dpr);
-      const ctx = tcv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#dfe3ea'; ctx.fillRect(0, 0, w, h);
+      const ctx = tcv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = THEME.cssVar('--track', '#dfe3ea'); ctx.fillRect(0, 0, w, h);
       const s = it.strip; if (!s || !strip.complete || !strip.naturalWidth) return;
       const natW = Math.max(24, h * s.tw / s.th), mg = 0.2, fps = +it.fps || 30, clips = (it.clips && it.clips.length) ? it.clips : [{ f: 0, thumb: null }];
       clips.forEach((c, gi) => {
@@ -184,7 +184,7 @@
         const useThumb = kLo > kHi || kLo >= s.n, th = useThumb ? thumbImg(c.thumb) : null;
         for (let i = 0; i < n; i++) {
           const x = x0 + i * tileW;
-          if (useThumb) { if (th) ctx.drawImage(th, 0, 0, th.naturalWidth, th.naturalHeight, x, 0, tileW, h); else { ctx.fillStyle = '#9aa3b2'; ctx.fillRect(x, 0, tileW, h); } }
+          if (useThumb) { if (th) ctx.drawImage(th, 0, 0, th.naturalWidth, th.naturalHeight, x, 0, tileW, h); else { ctx.fillStyle = THEME.cssVar('--placeholder', '#9aa3b2'); ctx.fillRect(x, 0, tileW, h); } }
           else { const tc = t0 + (i + 0.5) * (t1 - t0) / n, k = Math.max(kLo, Math.min(kHi, Math.round(tc / s.step))); ctx.drawImage(strip, (k % s.cols) * s.tw, Math.floor(k / s.cols) * s.th, s.tw, s.th, x, 0, tileW, h); }
         }
         ctx.restore();
@@ -192,6 +192,7 @@
       });
     }
     strip.onload = drawStrip;
+    THEME.onChange(() => { if (document.body.contains(tl)) drawStrip(); });
     if (window.ResizeObserver) new ResizeObserver(drawStrip).observe(tl); else window.addEventListener('resize', drawStrip);
     it.clips.slice(1).forEach(c => { const d = document.createElement('div'); d.className = 'vcut'; d.style.left = `calc(${c.f / it.frames * 100}% - 1px)`; tl.appendChild(d); });
     const frameAtX = x => Math.max(0, Math.min(it.frames - 1, Math.floor((x - tl.getBoundingClientRect().left) / tl.clientWidth * it.frames)));
@@ -575,7 +576,7 @@
   // ---------- PDF pages for one video ----------
   function videoHasPdfContent(it, skip) { return (it.comments || []).some(c => !(skip && c.status === 'rejected')); }
   function pdfVideo(doc, ctx, it, i) {
-    const { W, H, M, CW, LH, footer, title, gName, newPage, foot, skip } = ctx;
+    const { W, H, M, CW, LH, footer, title, gName, newPage, foot, skip, PT } = ctx;
     const cmts = sortCmts(it).filter(c => !(skip && c.status === 'rejected'));
     const eyebrow = [title, gName(it)].filter(Boolean).join('  ·  ');
     const vlabel = `Video ${it.label || i + 1}`;
@@ -589,23 +590,23 @@
     };
     const head = (heading, sub, c) => { // returns y after the header
       let y = M;
-      if (eyebrow) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text(doc.splitTextToSize(eyebrow, CW)[0], M, y); y += 16; }
+      if (eyebrow) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...PT.muted); doc.text(doc.splitTextToSize(eyebrow, CW)[0], M, y); y += 16; }
       const bw = c ? badge(c, y) : 0;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(c && c.status === 'rejected' ? 130 : 30);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...(c && c.status === 'rejected' ? PT.dim : PT.ink));
       const hl = doc.splitTextToSize(heading, CW - bw - 10); doc.text(hl, M, y + 10); y += hl.length * 17 + 2;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text(doc.splitTextToSize(sub, CW)[0], M, y + 4); y += 18;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...PT.muted); doc.text(doc.splitTextToSize(sub, CW)[0], M, y + 4); y += 18;
       return y;
     };
     const notesBlock = (y, c, heading) => {
       const lines = (c.notes || '').trim() ? doc.splitTextToSize(c.notes.replace(/\r/g, ''), CW) : [];
       if (!lines.length) return y;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(80); doc.text('Notes', M, y); y += 15;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(30);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...PT.label); doc.text('Notes', M, y); y += 15;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...PT.ink);
       for (const line of lines) {
         if (y > H - M - footer) {
           foot(); doc.addPage(); y = M + 10;
-          doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(120); doc.text(`Notes continued — ${heading}`, M, y); y += 18;
-          doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(30);
+          doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...PT.muted); doc.text(`Notes continued — ${heading}`, M, y); y += 18;
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...PT.ink);
         }
         doc.text(line, M, y); y += LH;
       }
@@ -630,16 +631,16 @@
     };
     const drawCell = (cell, x, y) => {
       const { c } = cell, grey = c.status === 'rejected';
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(doc.splitTextToSize(cell.label, cw)[0], x, y + 8);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(grey ? 130 : 30); doc.text(doc.splitTextToSize(cell.when, cw)[0], x, y + 19);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...PT.muted); doc.text(doc.splitTextToSize(cell.label, cw)[0], x, y + 8);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...(grey ? PT.dim : PT.ink)); doc.text(doc.splitTextToSize(cell.when, cw)[0], x, y + 19);
       const iy = y + 24;
       doc.addImage(composite(c, grey), 'JPEG', x, iy, cw, cell.ih, undefined, 'FAST');
-      if (c.status === 'approved') doc.setDrawColor(31, 157, 85); else if (grey) doc.setDrawColor(214, 69, 69); else doc.setDrawColor(200);
+      if (c.status === 'approved') doc.setDrawColor(31, 157, 85); else if (grey) doc.setDrawColor(214, 69, 69); else doc.setDrawColor(...PT.cell);
       doc.setLineWidth(c.status ? 2 : 0.5); doc.rect(x, iy, cw, cell.ih); doc.setLineWidth(0.2);
       let ty = iy + cell.ih + 6 + 8;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(grey ? 130 : 30);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...(grey ? PT.dim : PT.ink));
       cell.capL.forEach(l => { doc.text(l, x, ty); ty += NL; });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(grey ? 140 : 60);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...(grey ? PT.dim : PT.body));
       cell.noteL.forEach(l => { doc.text(l, x, ty); ty += NL; });
     };
     if (cmts.length) {
@@ -668,7 +669,7 @@
       const cwid = c.w || 16, chgt = c.h || 9;
       const s = Math.min(CW / cwid, maxH / chgt), iw = cwid * s, ih = chgt * s, x = M + (CW - iw) / 2;
       doc.addImage(composite(c, c.status === 'rejected'), 'JPEG', x, y, iw, ih, undefined, 'FAST');
-      doc.setDrawColor(220); doc.rect(x, y, iw, ih);
+      doc.setDrawColor(...PT.border); doc.rect(x, y, iw, ih);
       y += ih + 18;
       notesBlock(y, c, heading);
       foot();

@@ -199,7 +199,7 @@
   function vOverlay() {
     if (!vm.it) return;
     const fps = vmFps() || vm.it.fps, f = curFrame(), tc0 = tcParse($('vTc').value, fps) || 0;
-    $('vOv').textContent = `${tcFmt(f + tc0, fps)} · frame ${f} · ${(vPrev.currentTime).toFixed(2)} s`;
+    $('vOv').textContent = `${tcFmt(f + tc0, fps)} · frame ${f}`;
     $('vPh').style.left = (vPrev.duration ? vPrev.currentTime / vPrev.duration * 100 : 0) + '%';
     const t = vPrev.currentTime; let cur = 0; vm.it.clips.forEach((c, i) => { if (t >= c.t - 1e-3) cur = i; });
     $('vClips').querySelectorAll('.clip').forEach((el, i) => el.classList.toggle('cur', i === cur));
@@ -265,7 +265,7 @@
         const x = g.x0 + i * tileW;
         if (useThumb) {
           if (th) ctx.drawImage(th, 0, 0, th.naturalWidth, th.naturalHeight, x, 0, tileW, H);
-          else { ctx.fillStyle = '#9aa3b2'; ctx.fillRect(x, 0, tileW, H); }
+          else { ctx.fillStyle = THEME.cssVar('--placeholder', '#9aa3b2'); ctx.fillRect(x, 0, tileW, H); }
         } else {
           const tc = g.t0 + (i + 0.5) * (g.t1 - g.t0) / n, k = Math.max(kLo, Math.min(kHi, Math.round(tc / s.step)));
           ctx.drawImage(img, (k % s.cols) * s.tw, Math.floor(k / s.cols) * s.th, s.tw, s.th, x, 0, tileW, H);
@@ -279,7 +279,7 @@
     const cv = $('vScrubCv'), it = vm.it; if (!it) return;
     const W = vScrub.clientWidth || 600, H = vScrub.clientHeight || 58; cv.width = W * (devicePixelRatio || 1); cv.height = H * (devicePixelRatio || 1);
     const ctx = cv.getContext('2d'); ctx.scale(devicePixelRatio || 1, devicePixelRatio || 1);
-    ctx.fillStyle = '#e8ebf0'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = THEME.cssVar('--track', '#e8ebf0'); ctx.fillRect(0, 0, W, H);
     const s = it.strip; if (!s) return;
     const img = vm.stripImg; if (!img || img.dataset.src !== s.src) { const im = new Image(); im.onload = drawScrub; im.src = s.src; im.dataset.src = s.src; vm.stripImg = im; return; }
     if (!img.complete) return;
@@ -301,6 +301,7 @@
     });
   }
   window.addEventListener('resize', () => { if (vidModal.classList.contains('open')) drawScrub(); });
+  THEME.onChange(() => { if (vidModal.classList.contains('open')) drawScrub(); });
   function renderClips() {
     const it = vm.it, fps = vmFps() || it.fps, tc0 = tcParse($('vTc').value, fps) || 0, box = $('vClips');
     box.innerHTML = '';

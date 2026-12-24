@@ -41,6 +41,9 @@
   function buildHtml() {
     data.savedAt = Date.now();
     const clone = document.documentElement.cloneNode(true);
+    // the theme chosen here becomes the file's default; the resolved mode and the storage key are set again on open
+    clone.removeAttribute('data-theme'); clone.removeAttribute('data-theme-key');
+    clone.querySelectorAll('.theme-seg button').forEach(b => { b.classList.remove('on'); b.removeAttribute('aria-pressed'); });
     clone.querySelector('#pages').innerHTML = '';
     clone.querySelectorAll('.toc').forEach(x => x.remove()); // rebuilt on open
     const cm = clone.querySelector('main'); cm.className = ''; cm.removeAttribute('style');

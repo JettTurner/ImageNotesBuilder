@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photo gallery</title>
 <style id="theme">:root{__THEME__}</style>
+<script>(function(){try{var d=document.documentElement,k=d.getAttribute("data-theme-key");if(k&&d.hasAttribute("data-alt")){var p=localStorage.getItem(k);if(p==="alt"||p==="base")d.setAttribute("data-theme",p)}}catch(e){}})()</script>
 <style>
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -12,6 +13,11 @@
   header{padding:34px 24px 18px;max-width:1500px;margin:0 auto}
   h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.01em}
   .meta{margin-top:6px;font-size:14px;color:var(--muted)}
+  header{position:relative}
+  #tswitch{position:absolute;right:24px;top:34px;font:inherit;font-size:13px;cursor:pointer;color:var(--accent);border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;display:none;transition:border-color .12s}
+  #tswitch:hover{border-color:var(--accent)}
+  html[data-alt] #tswitch{display:inline-flex}
+  @media (max-width:520px){#tswitch{position:static;margin-top:10px}}
   .jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
   .jump a{font-size:13px;text-decoration:none;color:var(--accent);border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;transition:border-color .12s}
   .jump a:hover{border-color:var(--accent)}
@@ -59,6 +65,7 @@
   <h1 id="title"></h1>
   <div class="meta" id="meta"></div>
   <nav class="jump" id="jump" hidden></nav>
+  <button id="tswitch" type="button" title="Switch between the light and dark version of this gallery"></button>
 </header>
 <main id="main"></main>
 <footer id="foot"></footer>
@@ -82,6 +89,16 @@
   $('meta').textContent = `${n} photo${n === 1 ? '' : 's'}${(o.sections && groups.length) ? ` in ${groups.length} section${groups.length > 1 ? 's' : ''}` : ''}`;
   if (!o.captions) document.body.classList.add('nocap');
   $('foot').textContent = 'Click a photo to view it full size · ← → to move between photos · Esc to close';
+  // optional light / dark switch: the builder wrote a second colour set under [data-theme=alt] and data-alt="light|dark"
+  // (the name of the other version); the choice is remembered per gallery in localStorage
+  const root = document.documentElement, altName = root.getAttribute('data-alt'), tkey = root.getAttribute('data-theme-key');
+  if (altName) {
+    const sw = $('tswitch');
+    const baseName = altName === 'dark' ? 'light' : 'dark';
+    const paint = () => { const alt = root.getAttribute('data-theme') === 'alt'; sw.textContent = (alt ? baseName : altName) === 'dark' ? '◐ Dark' : '◑ Light'; sw.setAttribute('aria-pressed', alt ? 'true' : 'false'); };
+    sw.addEventListener('click', () => { const alt = root.getAttribute('data-theme') !== 'alt'; root.setAttribute('data-theme', alt ? 'alt' : 'base'); try { if (tkey) localStorage.setItem(tkey, alt ? 'alt' : 'base'); } catch (e) {} paint(); });
+    paint();
+  }
 
   const main = $('main');
   const cols = o.cols === 'auto' ? 'auto' : Math.max(1, Math.min(6, +o.cols || 3));
